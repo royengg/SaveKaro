@@ -58,7 +58,7 @@ import { formatTimeAgo } from "@/lib/time";
 export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
   const { data: deal, isLoading, error } = useDeal(id || "");
-  const metaTitle = deal?.cleanTitle || deal?.title || "Deal Details";
+  const metaTitle = deal?.cleanTitle || deal?.title || "Deal not found";
   const detailMetaDescription = deal
     ? [
         `See ${deal.cleanTitle || deal.title} on SaveKaro.`,
@@ -66,16 +66,20 @@ export default function DealDetail() {
         typeof deal.discountPercent === "number"
           ? `${deal.discountPercent}% off.`
           : null,
-        deal.dealPrice ? `Current deal price: ${deal.dealPrice}.` : null,
+        deal.dealPrice ? `Listed price: ${deal.currency} ${deal.dealPrice}.` : null,
       ]
         .filter(Boolean)
         .join(" ")
-    : "See deal details, price context, and the original merchant link on SaveKaro.";
+    : "This deal may have been removed or the link is incorrect.";
   usePageMeta({
     title: metaTitle,
     description: detailMetaDescription,
-    canonicalPath: id ? `/deal/${id}` : "/deal",
+    canonicalPath: id ? `/deal/${encodeURIComponent(id)}` : "/deal",
     type: "article",
+    image: deal?.imageUrl,
+    enabled: !isLoading,
+    indexable: Boolean(deal?.isActive && deal.status === "ACTIVE" &&
+      (!deal.expiresAt || Date.parse(deal.expiresAt) > Date.now())),
   });
   const { ref: secondaryContentRef, inView: shouldLoadSecondaryContent } =
     useInView({

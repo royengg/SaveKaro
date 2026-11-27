@@ -33,6 +33,9 @@ export interface Deal {
   clickCount: number;
   upvoteCount: number;
   createdAt: string;
+  status?: string;
+  isActive?: boolean;
+  expiresAt?: string | null;
   category: Category;
   submittedBy?: {
     id: string;

@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import {
   BrowserRouter,
+  StaticRouter,
   Routes,
   Route,
   Outlet,
@@ -17,6 +18,7 @@ import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentB
 import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
 import { shouldRetryApiQuery } from "@/lib/api";
 import { loadDealDetailRoute } from "@/lib/routePreload";
+import { ResetRouteMetadata } from "@/hooks/usePageMeta";
 import "@/components/layout/desktop-rail.css";
 
 import Home from "@/pages/Home"; // Eager loaded for instant LCP
@@ -131,7 +133,7 @@ function ScrollToTopOnRouteChange() {
 }
 
 /** Global layout: IconRail on desktop, BottomNav on mobile */
-function AppLayout() {
+function AppLayout({ prerendering }: { prerendering: boolean }) {
   const location = useLocation();
 
   const isExplore = location.pathname === "/explore";
@@ -159,26 +161,41 @@ function AppLayout() {
 
   return (
     <div className="app-layout">
-      <Suspense fallback={null}>
-        <IconRail />
-      </Suspense>
+      {!prerendering && (
+        <Suspense fallback={null}>
+          <IconRail />
+        </Suspense>
+      )}
       <div className="app-layout-content pb-20 md:pb-0">
         {routeStage}
         <Footer />
       </div>
-      <FloatingCartButton />
-      <Suspense fallback={null}>
-        <BottomNav />
-      </Suspense>
+      {!prerendering && (
+        <>
+          <FloatingCartButton />
+          <Suspense fallback={null}>
+            <BottomNav />
+          </Suspense>
+        </>
+      )}
     </div>
   );
 }
 
-function App() {
+function AppRouter({ children, prerenderPath }: { children: ReactNode; prerenderPath?: string }) {
+  return prerenderPath === undefined
+    ? <BrowserRouter>{children}</BrowserRouter>
+    : <StaticRouter location={prerenderPath}>{children}</StaticRouter>;
+}
+
+function App({ prerenderPath }: { prerenderPath?: string } = {}) {
+  const prerendering = prerenderPath !== undefined;
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
+        <AppRouter prerenderPath={prerenderPath}>
+          <ResetRouteMetadata />
           <ScrollToTopOnRouteChange />
           <AnalyticsIdentity />
           <AnalyticsConsentBanner />
@@ -192,7 +209,7 @@ function App() {
             >
               <Routes>
                 {/* All pages wrapped in AppLayout (IconRail + BottomNav) */}
-                <Route element={<AppLayout />}>
+                <Route element={<AppLayout prerendering={prerendering} />}>
                   {/* Public routes */}
                   <Route path="/" element={<Home />} />
                   <Route path="/explore" element={<Explore />} />
@@ -308,10 +325,12 @@ function App() {
               </Routes>
             </Suspense>
           </AuthInitializer>
-        </BrowserRouter>
-        <Suspense fallback={null}>
-          <Toaster position="bottom-right" richColors />
-        </Suspense>
+        </AppRouter>
+        {!prerendering && (
+          <Suspense fallback={null}>
+            <Toaster position="bottom-right" richColors />
+          </Suspense>
+        )}
       </QueryClientProvider>
     </ErrorBoundary>
   );

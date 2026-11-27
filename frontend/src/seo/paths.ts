@@ -1,0 +1,15 @@
+export const publicPaths: readonly string[] = [
+  "/",
+  "/categories",
+  "/guides",
+  "/guides/how-to-tell-if-a-discount-is-actually-good",
+  "/guides/how-to-compare-coupons-bank-offers-and-cashback",
+  "/guides/best-fashion-deal-stores-in-india",
+  "/about",
+  "/contact",
+  "/how-savekaro-works",
+  "/how-savekaro-verifies-deals",
+  "/privacy-policy",
+  "/terms-and-conditions",
+  "/affiliate-disclosure",
+];
