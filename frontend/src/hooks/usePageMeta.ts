@@ -10,6 +10,7 @@ interface PageMetaOptions {
   image?: string | null;
   indexable?: boolean;
   enabled?: boolean;
+  lastUpdated?: string;
 }
 
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://savekaro.online").replace(/\/$/, "");
@@ -19,6 +20,7 @@ export interface PageMetadata {
   description: string;
   url: string;
   type: "website" | "article";
+  lastUpdated?: string;
 }
 
 export const PageMetadataContext = createContext<((metadata: PageMetadata) => void) | null>(null);
@@ -85,6 +87,7 @@ export function usePageMeta({
   image,
   indexable,
   enabled = true,
+  lastUpdated,
 }: PageMetaOptions) {
   const location = useLocation();
   const collectMetadata = useContext(PageMetadataContext);
@@ -95,7 +98,7 @@ export function usePageMeta({
   const isIndexable = indexable ?? publicPaths.includes(canonicalPath ?? path);
   const imageUrl = buildAbsoluteUrl(image || "/og-image.webp");
 
-  if (enabled) collectMetadata?.({ title: pageTitle, description, url, type: pageType });
+  if (enabled) collectMetadata?.({ title: pageTitle, description, url, type: pageType, lastUpdated });
 
   useEffect(() => {
     if (!enabled) return;

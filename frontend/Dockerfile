@@ -56,7 +56,7 @@ COPY frontend ./frontend
 WORKDIR /app/frontend
 
 # Build static assets (Vite build command already uses production mode)
-RUN bun run build
+RUN bun run build && chmod -R a+rX dist
 
 # Production stage - use nginx to serve static files
 FROM nginx:alpine

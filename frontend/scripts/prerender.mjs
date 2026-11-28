@@ -42,6 +42,7 @@ function renderHead(metadata, siteUrl, schemaType) {
   } : {
     "@context": "https://schema.org", "@type": schemaType, url: metadata.url,
     name: metadata.title, description: metadata.description,
+    ...(metadata.dateModified ? { dateModified: metadata.dateModified } : {}),
     ...(schemaType === "Article" ? {
       headline: metadata.title.replace(/ \| SaveKaro$/, ""),
       mainEntityOfPage: metadata.url,
@@ -92,6 +93,12 @@ try {
     if (!/<h1(?:\s|>)/.test(body) || /<template id="B:/.test(body)) {
       throw new Error(`Expected a complete page with a heading at ${path}.`);
     }
+    if (metadata.lastUpdated) {
+      // The content shells use English editorial dates without a time zone.
+      const date = new Date(`${metadata.lastUpdated} UTC`);
+      if (Number.isNaN(date.getTime())) throw new Error(`Invalid editorial date at ${path}.`);
+      metadata.dateModified = date.toISOString().slice(0, 10);
+    }
     const schemaType = path === "/" ? "WebSite" : path.startsWith("/guides/") ? "Article" : "WebPage";
     await writePage(path === "/" ? "index.html" : `${path.slice(1)}/index.html`, renderHead(metadata, SITE_URL, schemaType), body);
     pages.set(path, metadata);
@@ -99,7 +106,10 @@ try {
 
   await writeFile(join(dist, "sitemap-pages.xml"),
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    [...pages.values()].map(({ url }) => `  <url><loc>${escapeHtml(url)}</loc></url>`).join("\n") + "\n</urlset>\n");
+    [...pages.values()].map(({ url, dateModified }) => {
+      const lastmod = dateModified ? `<lastmod>${dateModified}</lastmod>` : "";
+      return `  <url><loc>${escapeHtml(url)}</loc>${lastmod}</url>`;
+    }).join("\n") + "\n</urlset>\n");
   await writeFile(join(dist, "sitemap.xml"), [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

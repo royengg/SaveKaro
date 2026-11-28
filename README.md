@@ -134,8 +134,8 @@ and `llms.txt`. The API renders public deal documents and `sitemap-deals.xml`
 from the database. Deploy the frontend and API together when changing this
 document format. For a separate deployment topology, set the API's
 `WEB_DOCUMENT_TEMPLATE_URL` to the matching frontend's `/_application.html`.
-Compose uses `http://frontend/_application.html` by default and passes
-`FRONTEND_URL` to both builds as the canonical site origin.
+Compose uses `http://frontend/_application.html` by default and sets the
+canonical site origin for both services from `FRONTEND_URL`.
 
 ## License
 
