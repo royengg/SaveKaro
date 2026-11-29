@@ -1,7 +1,8 @@
 import ContentPageShell from "@/components/content/ContentPageShell";
 import GuideMotionSection from "@/components/guides/GuideMotionSection";
+import { Link } from "react-router-dom";
 
-const LAST_UPDATED = "March 30, 2026";
+const LAST_UPDATED = "December 2, 2026";
 const QUICK_LINKS = [
   { to: "/guides", label: "Guides" },
   { to: "/guides/how-to-tell-if-a-discount-is-actually-good", label: "Discount Quality" },
@@ -26,6 +27,7 @@ export default function GuideFashionStoresIndia() {
       <GuideMotionSection guideId="fashion-stores" />
 
       <GuideSections slug="best-fashion-deal-stores-in-india" />
+      <Link className="buyer-text-link" to="/myntra-deals">Browse current Myntra deals in India</Link>
     </ContentPageShell>
   );
 }

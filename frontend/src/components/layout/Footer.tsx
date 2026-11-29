@@ -25,6 +25,12 @@ export function Footer() {
             Guides
           </Link>
           <Link
+            to="/myntra-deals"
+            className="inline-flex min-h-9 items-center rounded-full border border-transparent bg-secondary/42 px-3.5 py-1.5 text-muted-foreground transition-all hover:border-border hover:bg-secondary/72 hover:text-foreground"
+          >
+            Myntra deals
+          </Link>
+          <Link
             to="/how-savekaro-works"
             className="inline-flex min-h-9 items-center rounded-full border border-transparent bg-secondary/42 px-3.5 py-1.5 text-muted-foreground transition-all hover:border-border hover:bg-secondary/72 hover:text-foreground"
           >

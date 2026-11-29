@@ -4,6 +4,7 @@ import { preferModernImageUrl } from "../lib/image";
 import { stripHtml } from "../lib/sanitize";
 import { cacheGetOrSet } from "../lib/cache";
 import { normalizeWatchedProductUrl } from "../lib/price-alert-watch";
+import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
 
@@ -12,7 +13,6 @@ const dealPreview = new Hono();
 const FRONTEND_URL = (
   process.env.FRONTEND_URL || "https://savekaro.online"
 ).replace(/\/$/, "");
-const TEMPLATE_URL = process.env.WEB_DOCUMENT_TEMPLATE_URL || "http://frontend/_application.html";
 const HEAD_MARKER = "<!-- savekaro:metadata -->";
 const ROOT_MARKER = '<div id="root"></div>';
 
@@ -246,12 +246,7 @@ function renderPreviewHtml(params: DealHead) {
 }
 
 async function renderAppDocument(head: DealHead, body: string) {
-  const response = await fetch(TEMPLATE_URL, {
-    redirect: "error",
-    signal: AbortSignal.timeout(2_500),
-  });
-  if (!response.ok) throw new Error(`Frontend document template returned HTTP ${response.status}`);
-  const template = await response.text();
+  const template = await readWebTemplate();
   if (!template.includes(HEAD_MARKER) || !template.includes(ROOT_MARKER)) {
     throw new Error("Frontend document template is missing its insertion points");
   }

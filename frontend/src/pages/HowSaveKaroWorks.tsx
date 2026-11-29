@@ -1,11 +1,20 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import ContentPageShell from "@/components/content/ContentPageShell";
-
-const LAST_UPDATED = "March 30, 2026";
 import { SectionTitle } from "@/components/content/SectionTitle";
 import { QUICK_LINKS } from "@/lib/navigation";
+import { useAuthStore } from "@/store/authStore";
+
+const LAST_UPDATED = "December 2, 2026";
 
 export default function HowSaveKaroWorks() {
+  const { hash } = useLocation();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
+  useEffect(() => {
+    if (hash === "#price-alerts") document.getElementById("price-alerts")?.scrollIntoView();
+  }, [hash]);
+
   return (
     <ContentPageShell
       title="How SaveKaro Works"
@@ -14,6 +23,25 @@ export default function HowSaveKaroWorks() {
       lastUpdated={LAST_UPDATED}
       quickLinks={QUICK_LINKS}
     >
+      <section className="scroll-mt-24 space-y-2" id="price-alerts">
+        <SectionTitle>How do SaveKaro price alerts work?</SectionTitle>
+        <p>
+          Sign in and save an exact product link or a keyword. You can add a maximum price.
+          SaveKaro checks incoming deals against your alert and sends an in-app notification
+          when a deal matches. You can also receive email if you enable alert emails.
+          Retailer price changes only trigger an alert once a matching deal reaches SaveKaro.
+        </p>
+        <p>
+          For example, set a ₹1,500 limit on a Myntra product link. If SaveKaro receives
+          a deal for that product with a listed price of ₹1,299, it can send you an alert.
+        </p>
+        {isAuthenticated ? (
+          <Link className="buyer-text-link" to="/alerts">Set a price alert</Link>
+        ) : (
+          <p>After signing in, open <strong>Price Alerts</strong> from your profile menu.</p>
+        )}
+      </section>
+
       <section className="space-y-2">
         <SectionTitle>
           1. Deals are discovered from public deal-sharing sources

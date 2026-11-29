@@ -42,6 +42,7 @@ const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 const TermsAndConditions = lazy(() => import("@/pages/TermsAndConditions"));
 const AffiliateDisclosure = lazy(() => import("@/pages/AffiliateDisclosure"));
 const Guides = lazy(() => import("@/pages/Guides"));
+const MyntraDeals = lazy(() => import("@/pages/MyntraDeals"));
 const GuideDiscountQuality = lazy(
   () => import("@/pages/guides/GuideDiscountQuality"),
 );
@@ -54,6 +55,7 @@ const GuideFashionStoresIndia = lazy(
 const About = lazy(() => import("@/pages/About"));
 const Contact = lazy(() => import("@/pages/Contact"));
 const HowSaveKaroWorks = lazy(() => import("@/pages/HowSaveKaroWorks"));
+const GuideSaveKaroVsDesiDime = lazy(() => import("@/pages/guides/GuideSaveKaroVsDesiDime"));
 const HowSaveKaroVerifiesDeals = lazy(
   () => import("@/pages/HowSaveKaroVerifiesDeals"),
 );
@@ -120,14 +122,15 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
 }
 
 function ScrollToTopOnRouteChange() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
   useEffect(() => {
+    if (hash) return;
     // Ensure every route starts at top across desktop + mobile browsers.
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-  }, [pathname]);
+  }, [pathname, hash]);
 
   return null;
 }
@@ -137,6 +140,9 @@ function AppLayout({ prerendering }: { prerendering: boolean }) {
   const location = useLocation();
 
   const isExplore = location.pathname === "/explore";
+  const isShoppingGuide = location.pathname === "/guides" ||
+    location.pathname.startsWith("/guides/") ||
+    ["/myntra-deals", "/how-savekaro-works", "/how-savekaro-verifies-deals"].includes(location.pathname);
   const isPrivateAnalyticsRoute = [
     "/settings",
     "/notifications",
@@ -172,7 +178,7 @@ function AppLayout({ prerendering }: { prerendering: boolean }) {
       </div>
       {!prerendering && (
         <>
-          <FloatingCartButton />
+          {!isShoppingGuide && <FloatingCartButton />}
           <Suspense fallback={null}>
             <BottomNav />
           </Suspense>
@@ -218,6 +224,8 @@ function App({ prerenderPath }: { prerenderPath?: string } = {}) {
                   <Route path="/leaderboard" element={<Leaderboard />} />
                   <Route path="/cart" element={<Cart />} />
                   <Route path="/guides" element={<Guides />} />
+                  <Route path="/myntra-deals" element={<MyntraDeals />} />
+                  <Route path="/guides/savekaro-vs-desidime" element={<GuideSaveKaroVsDesiDime />} />
                   <Route
                     path="/guides/how-to-tell-if-a-discount-is-actually-good"
                     element={<GuideDiscountQuality />}
