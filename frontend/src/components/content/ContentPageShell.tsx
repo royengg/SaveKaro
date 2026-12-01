@@ -31,7 +31,7 @@ export function ContentPageShell({
   children,
 }: ContentPageShellProps) {
   const { resetFilters } = useFilterStore();
-  usePageMeta({ title, description: summary, canonicalPath });
+  usePageMeta({ title, description: summary, canonicalPath, lastUpdated });
 
   return (
     <div className="min-h-screen bg-background">

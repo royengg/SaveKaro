@@ -1,24 +1,36 @@
-import { useEffect } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import { publicPaths } from "@/seo/paths";
 
 interface PageMetaOptions {
   title: string;
   description: string;
   canonicalPath?: string;
   type?: "website" | "article";
+  image?: string | null;
+  indexable?: boolean;
+  enabled?: boolean;
+  lastUpdated?: string;
 }
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://savekaro.online").replace(/\/$/, "");
+export const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://savekaro.online").replace(/\/$/, "");
 
-function ensureMeta(selector: string, create: () => HTMLMetaElement): HTMLMetaElement {
-  const existing = document.head.querySelector<HTMLMetaElement>(selector);
-  if (existing) {
-    return existing;
-  }
+export interface PageMetadata {
+  title: string;
+  description: string;
+  url: string;
+  type: "website" | "article";
+  lastUpdated?: string;
+}
 
-  const element = create();
-  document.head.appendChild(element);
-  return element;
+export const PageMetadataContext = createContext<((metadata: PageMetadata) => void) | null>(null);
+
+function setMeta(attribute: "name" | "property", name: string, content: string) {
+  const existing = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`);
+  const meta = existing ?? document.createElement("meta");
+  meta.setAttribute(attribute, name);
+  meta.content = content;
+  if (!existing) document.head.appendChild(meta);
 }
 
 function ensureLink(selector: string, create: () => HTMLLinkElement): HTMLLinkElement {
@@ -41,26 +53,57 @@ function buildAbsoluteUrl(path: string): string {
   return `${SITE_URL}${normalizedPath}`;
 }
 
+function setIndexability(indexable: boolean) {
+  const selector = 'meta[name="robots"]';
+  if (indexable) {
+    document.head.querySelector(selector)?.remove();
+  } else {
+    setMeta("name", "robots", "noindex");
+  }
+}
+
+export function ResetRouteMetadata() {
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+
+  useLayoutEffect(() => {
+    if (pathname === previousPath.current) return;
+    previousPath.current = pathname;
+    document.title = "SaveKaro";
+    document.head.querySelectorAll(
+      '[data-page-schema], link[rel="canonical"], meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]',
+    ).forEach((element) => element.remove());
+    setIndexability(false);
+  }, [pathname]);
+
+  return null;
+}
+
 export function usePageMeta({
   title,
   description,
   canonicalPath,
-  type = "website",
+  type,
+  image,
+  indexable,
+  enabled = true,
+  lastUpdated,
 }: PageMetaOptions) {
   const location = useLocation();
+  const collectMetadata = useContext(PageMetadataContext);
+  const pageTitle = title.includes("SaveKaro") ? title : `${title} | SaveKaro`;
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  const url = buildAbsoluteUrl(canonicalPath ?? path);
+  const pageType = type ?? (path.startsWith("/guides/") ? "article" : "website");
+  const isIndexable = indexable ?? publicPaths.includes(canonicalPath ?? path);
+  const imageUrl = buildAbsoluteUrl(image || "/og-image.webp");
+
+  if (enabled) collectMetadata?.({ title: pageTitle, description, url, type: pageType, lastUpdated });
 
   useEffect(() => {
-    const pageTitle = title.includes("SaveKaro") ? title : `${title} | SaveKaro`;
-    const url = buildAbsoluteUrl(canonicalPath ?? location.pathname);
-
+    if (!enabled) return;
     document.title = pageTitle;
-
-    const descriptionMeta = ensureMeta('meta[name="description"]', () => {
-      const meta = document.createElement("meta");
-      meta.name = "description";
-      return meta;
-    });
-    descriptionMeta.content = description;
+    setIndexability(isIndexable);
 
     const canonicalLink = ensureLink('link[rel="canonical"]', () => {
       const link = document.createElement("link");
@@ -69,48 +112,18 @@ export function usePageMeta({
     });
     canonicalLink.href = url;
 
-    const ogTitle = ensureMeta('meta[property="og:title"]', () => {
-      const meta = document.createElement("meta");
-      meta.setAttribute("property", "og:title");
-      return meta;
-    });
-    ogTitle.content = pageTitle;
-
-    const ogDescription = ensureMeta('meta[property="og:description"]', () => {
-      const meta = document.createElement("meta");
-      meta.setAttribute("property", "og:description");
-      return meta;
-    });
-    ogDescription.content = description;
-
-    const ogUrl = ensureMeta('meta[property="og:url"]', () => {
-      const meta = document.createElement("meta");
-      meta.setAttribute("property", "og:url");
-      return meta;
-    });
-    ogUrl.content = url;
-
-    const ogType = ensureMeta('meta[property="og:type"]', () => {
-      const meta = document.createElement("meta");
-      meta.setAttribute("property", "og:type");
-      return meta;
-    });
-    ogType.content = type;
-
-    const twitterTitle = ensureMeta('meta[name="twitter:title"]', () => {
-      const meta = document.createElement("meta");
-      meta.name = "twitter:title";
-      return meta;
-    });
-    twitterTitle.content = pageTitle;
-
-    const twitterDescription = ensureMeta('meta[name="twitter:description"]', () => {
-      const meta = document.createElement("meta");
-      meta.name = "twitter:description";
-      return meta;
-    });
-    twitterDescription.content = description;
-  }, [canonicalPath, description, location.pathname, title, type]);
+    setMeta("name", "description", description);
+    setMeta("property", "og:title", pageTitle);
+    setMeta("property", "og:description", description);
+    setMeta("property", "og:url", url);
+    setMeta("property", "og:type", pageType);
+    setMeta("property", "og:image", imageUrl);
+    setMeta("property", "og:site_name", "SaveKaro");
+    setMeta("name", "twitter:title", pageTitle);
+    setMeta("name", "twitter:description", description);
+    setMeta("name", "twitter:image", imageUrl);
+    setMeta("name", "twitter:card", "summary_large_image");
+  }, [description, enabled, imageUrl, isIndexable, pageTitle, pageType, url]);
 }
 
 export default usePageMeta;
