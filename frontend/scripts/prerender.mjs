@@ -144,3 +144,6 @@ try {
 } finally {
   await rm(serverBuild, { recursive: true, force: true });
 }
+
+// Bun can keep Vite's esbuild service alive after the build and cleanup finish.
+process.exit(0);
