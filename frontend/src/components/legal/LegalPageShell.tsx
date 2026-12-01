@@ -20,7 +20,7 @@ export function LegalPageShell({
   children,
 }: LegalPageShellProps) {
   const { resetFilters } = useFilterStore();
-  usePageMeta({ title, description: summary, canonicalPath });
+  usePageMeta({ title, description: summary, canonicalPath, lastUpdated });
 
   return (
     <div className="min-h-screen bg-background">

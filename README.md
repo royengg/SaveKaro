@@ -129,6 +129,14 @@ mobile packages share the root `bun.lock`; install dependencies from the root.
 docker compose up --build -d
 ```
 
+The frontend build pre-renders public content and writes `sitemap-pages.xml`
+and `llms.txt`. The API renders public deal documents and `sitemap-deals.xml`
+from the database. Deploy the frontend and API together when changing this
+document format. For a separate deployment topology, set the API's
+`WEB_DOCUMENT_TEMPLATE_URL` to the matching frontend's `/_application.html`.
+Compose uses `http://frontend/_application.html` by default and sets the
+canonical site origin for both services from `FRONTEND_URL`.
+
 ## License
 
 MIT

@@ -5,7 +5,7 @@ const POSTHOG_HOST =
   import.meta.env.VITE_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
 const POSTHOG_UI_HOST =
   import.meta.env.VITE_POSTHOG_UI_HOST?.trim() || "https://us.posthog.com";
-const API_URL = import.meta.env.VITE_API_URL?.trim() || window.location.origin;
+const API_URL = import.meta.env.VITE_API_URL?.trim();
 const CONSENT_STORAGE_KEY = "savekaro-analytics-consent";
 
 const isExplicitlyEnabled =
@@ -137,7 +137,7 @@ function sanitizeUrl(value: unknown): string | undefined {
 
 function getApiHostname(): string[] {
   try {
-    return [new URL(API_URL, window.location.origin).hostname];
+    return [new URL(API_URL || window.location.origin, window.location.origin).hostname];
   } catch {
     return [];
   }

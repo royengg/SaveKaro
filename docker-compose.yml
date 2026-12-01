@@ -58,6 +58,7 @@ services:
     environment:
       <<: *backend-environment
       PORT: 3001
+      WEB_DOCUMENT_TEMPLATE_URL: ${WEB_DOCUMENT_TEMPLATE_URL:-http://frontend/_application.html}
       RUN_WORKERS_IN_API: "false"
     healthcheck:
       test:
@@ -119,6 +120,7 @@ services:
         VITE_POSTHOG_SESSION_REPLAY_ENABLED: ${VITE_POSTHOG_SESSION_REPLAY_ENABLED:-false}
         VITE_APP_ENV: ${APP_ENV:-production}
         VITE_APP_VERSION: ${APP_VERSION:-unknown}
+        VITE_SITE_URL: ${FRONTEND_URL:-https://savekaro.online}
         VITE_UMAMI_ENABLED: ${VITE_UMAMI_ENABLED:-true}
         VITE_UMAMI_SCRIPT_URL: ${VITE_UMAMI_SCRIPT_URL:-https://umami.cooldash.xyz/script.js}
         VITE_UMAMI_WEBSITE_ID: ${VITE_UMAMI_WEBSITE_ID:-d74b89a0-1e26-40bd-b27a-25b04103a8e3}
