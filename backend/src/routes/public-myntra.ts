@@ -59,7 +59,7 @@ function loadOffers() {
     const deals = await prisma.deal.findMany({
       where: {
         ...buildStoreShowcaseWhere("myntra", "INDIA"),
-        currency: "INR",
+        OR: [{ currency: "INR" }, { dealPrice: null }],
         status: "ACTIVE",
         createdAt: { gte: new Date(Date.now() - recentOfferDays * 86_400_000) },
       },
