@@ -25,6 +25,7 @@ import "./deal-carousel.css";
 
 interface DealCarouselProps {
   title: string;
+  headingLink?: string;
   deals: Deal[];
   placement: DealPlacement;
   isLoading?: boolean;
@@ -104,6 +105,7 @@ function DealImage({
 /** One slide moves as a unit: copy never trails the image or an overlay. */
 export function DealCarousel({
   title,
+  headingLink,
   deals,
   placement,
   isLoading = false,
@@ -233,7 +235,9 @@ export function DealCarousel({
       }}
     >
       <header className="deal-carousel-heading">
-        <h2 id={headingId}>{title}</h2>
+        <h2 id={headingId}>
+          {headingLink ? <Link to={headingLink} className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">{title}</Link> : title}
+        </h2>
       </header>
       <div className="deal-carousel-surface">
         {isLoading && !deals.length ? (

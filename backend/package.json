@@ -19,6 +19,7 @@
     "repair:reddit-links": "bun run src/scripts/repair-reddit-links.ts"
   },
   "dependencies": {
+    "@savekaro/content": "workspace:*",
     "@savekaro/contracts": "workspace:*",
     "@google/generative-ai": "^0.24.1",
     "@hono/node-server": "^1.13.0",

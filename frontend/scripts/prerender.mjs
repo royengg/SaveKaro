@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
+import { MYNTRA_OFFERS_SLOT } from "@savekaro/content/myntra-deals";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(root, "dist");
@@ -93,6 +94,9 @@ try {
     if (!/<h1(?:\s|>)/.test(body) || /<template id="B:/.test(body)) {
       throw new Error(`Expected a complete page with a heading at ${path}.`);
     }
+    if (path === "/myntra-deals" && !body.includes(`<div id="${MYNTRA_OFFERS_SLOT}"></div>`)) {
+      throw new Error("Missing the Myntra offer list in the public document template.");
+    }
     if (metadata.lastUpdated) {
       // The content shells use English editorial dates without a time zone.
       const date = new Date(`${metadata.lastUpdated} UTC`);
@@ -123,6 +127,7 @@ try {
 
   const llmsSections = [
     ["About SaveKaro", ["/about", "/how-savekaro-works", "/how-savekaro-verifies-deals", "/affiliate-disclosure"]],
+    ["Latest offers", ["/myntra-deals"]],
     ["Shopping guides", publicPaths.filter((path) => path === "/guides" || path.startsWith("/guides/"))],
     ["Optional", ["/categories", "/contact", "/privacy-policy", "/terms-and-conditions"]],
   ];

@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import ContentPageShell from "@/components/content/ContentPageShell";
 
-const LAST_UPDATED = "March 30, 2026";
+const LAST_UPDATED = "December 2, 2026";
 
 const GUIDE_LINKS = [
   {
@@ -22,6 +22,11 @@ const GUIDE_LINKS = [
     title: "Best fashion deal stores in India",
     summary:
       "A practical look at the stores that are usually worth checking for clothing, shoes, accessories, and sale-season fashion drops.",
+  },
+  {
+    to: "/guides/savekaro-vs-desidime",
+    title: "SaveKaro vs DesiDime",
+    summary: "Compare how the two sites find deals, handle community feedback, and help you follow an offer.",
   },
 ] as const;
 

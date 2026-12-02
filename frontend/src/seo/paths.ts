@@ -1,10 +1,12 @@
 export const publicPaths: readonly string[] = [
   "/",
   "/categories",
+  "/myntra-deals",
   "/guides",
   "/guides/how-to-tell-if-a-discount-is-actually-good",
   "/guides/how-to-compare-coupons-bank-offers-and-cashback",
   "/guides/best-fashion-deal-stores-in-india",
+  "/guides/savekaro-vs-desidime",
   "/about",
   "/contact",
   "/how-savekaro-works",

@@ -26,6 +26,7 @@ import notificationRoutes from "./routes/notifications";
 import gamificationRoutes from "./routes/gamification";
 import alertRoutes from "./routes/alerts";
 import dealPreviewRoutes from "./routes/deal-preview";
+import publicMyntraRoutes from "./routes/public-myntra";
 
 import { startScheduler, stopScheduler } from "./services/reddit/scheduler";
 import { stopTitleClassifierScheduler } from "./services/title-classifier";
@@ -131,6 +132,7 @@ app.get("/health", async (c) => {
 });
 
 app.route("/", dealPreviewRoutes);
+app.route("/", publicMyntraRoutes);
 app.route("/api/auth", authRoutes);
 app.route("/api/deals", dealRoutes);
 app.route("/api/users", userRoutes);
