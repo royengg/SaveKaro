@@ -1,7 +1,6 @@
 import ContentPageShell from "@/components/content/ContentPageShell";
 import GuideMotionSection from "@/components/guides/GuideMotionSection";
 import { SectionTitle } from "@/components/content/SectionTitle";
-import { Link } from "react-router-dom";
 
 const LAST_UPDATED = "December 2, 2026";
 const QUICK_LINKS = [
@@ -36,7 +35,9 @@ export default function GuideDiscountQuality() {
           prices for that exact item. If it usually sells for ₹649, a ₹599 cart total would
           save ₹50 before delivery. The ₹649 figure is illustrative.
         </p>
-        <Link className="buyer-text-link" to="/deal/cmx51jxng0e6jo201nndi4jqz">See the dated deal post</Link>
+        <a className="buyer-text-link" href="https://savekaro.online/deal/cmx51jxng0e6jo201nndi4jqz">
+          See the dated deal post
+        </a>
       </section>
 
       <GuideSections slug="how-to-tell-if-a-discount-is-actually-good" />

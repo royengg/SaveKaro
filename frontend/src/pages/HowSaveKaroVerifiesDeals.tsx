@@ -1,5 +1,4 @@
 import ContentPageShell from "@/components/content/ContentPageShell";
-import { Link } from "react-router-dom";
 import { SectionTitle } from "@/components/content/SectionTitle";
 import { QUICK_LINKS } from "@/lib/navigation";
 
@@ -70,7 +69,9 @@ export default function HowSaveKaroVerifiesDeals() {
           check that the selected colour and capacity still match. Check the current seller,
           stock and delivery for your pincode, then compare the cart total with the posted price.
         </p>
-        <Link className="buyer-text-link" to="/deal/cmx51jxng0e6jo201nndi4jqz">See the original SaveKaro listing</Link>
+        <a className="buyer-text-link" href="https://savekaro.online/deal/cmx51jxng0e6jo201nndi4jqz">
+          See the original SaveKaro listing
+        </a>
       </section>
 
       <section className="space-y-2">
