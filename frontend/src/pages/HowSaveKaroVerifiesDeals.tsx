@@ -1,8 +1,8 @@
 import ContentPageShell from "@/components/content/ContentPageShell";
-
-const LAST_UPDATED = "March 30, 2026";
 import { SectionTitle } from "@/components/content/SectionTitle";
 import { QUICK_LINKS } from "@/lib/navigation";
+
+const LAST_UPDATED = "December 2, 2026";
 
 export default function HowSaveKaroVerifiesDeals() {
   return (
@@ -59,6 +59,19 @@ export default function HowSaveKaroVerifiesDeals() {
           attention. These signals help, but they do not replace final checking
           by the buyer.
         </p>
+      </section>
+
+      <section className="space-y-2 rounded-2xl bg-secondary/65 p-4" id="verification-example">
+        <SectionTitle>Checking a ₹599 Amazon listing</SectionTitle>
+        <p>
+          On December 2, 2026, SaveKaro listed a 250 ml black AGARO Elite rechargeable
+          chopper for ₹599. That was the price in the deal post. Open the retailer link and
+          check that the selected colour and capacity still match. Check the current seller,
+          stock and delivery for your pincode, then compare the cart total with the posted price.
+        </p>
+        <a className="buyer-text-link" href="https://savekaro.online/deal/cmx51jxng0e6jo201nndi4jqz">
+          See the original SaveKaro listing
+        </a>
       </section>
 
       <section className="space-y-2">

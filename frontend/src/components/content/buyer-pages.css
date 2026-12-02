@@ -1,0 +1,126 @@
+.buyer-text-link {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.myntra-offer-grid {
+  display: grid;
+  gap: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .myntra-offer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.myntra-offer,
+.myntra-offer-message {
+  border-radius: 1.375rem;
+  background: var(--secondary);
+  padding: 0.75rem;
+}
+
+.myntra-offer {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.myntra-offer-details {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.myntra-offer-details > div {
+  min-width: 0;
+}
+
+.myntra-offer-details img {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 0.625rem;
+  object-fit: contain;
+  background: var(--card);
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+
+.dark .myntra-offer-details img {
+  outline-color: oklch(1 0 0 / 0.1);
+}
+
+.myntra-offer h3 {
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.myntra-offer-price {
+  margin-top: 0.25rem;
+  color: var(--foreground);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.myntra-offer-unpriced,
+.myntra-offer-date,
+.myntra-offer-message {
+  color: var(--muted-foreground);
+}
+
+.myntra-offer-unpriced {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.myntra-offer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 0.25rem;
+}
+
+.myntra-offer-date {
+  font-size: 0.75rem;
+}
+
+.myntra-merchant-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding-inline: 0.65rem 0.55rem;
+  border-radius: 0.625rem;
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.myntra-merchant-link:active {
+  background: var(--card);
+}
+
+@media (hover: hover) {
+  .myntra-merchant-link:hover {
+    background: var(--card);
+  }
+
+  .myntra-offer h3 a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+  }
+}
+
+.buyer-text-link:focus-visible,
+.myntra-offer a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}

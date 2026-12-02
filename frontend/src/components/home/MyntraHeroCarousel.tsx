@@ -51,6 +51,7 @@ export default function MyntraHeroCarousel({
   return (
     <DealCarousel
       title="Best Myntra deals today"
+      headingLink={region === "INDIA" ? "/myntra-deals" : undefined}
       deals={picks}
       isLoading={loading || isLoading}
       placement="myntra_carousel"

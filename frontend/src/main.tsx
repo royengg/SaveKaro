@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import "./components/content/buyer-pages.css";
 import App from "./App.tsx";
 import { preconnectCriticalOrigins } from "./lib/preconnect";
 import { initializeAnalytics } from "./lib/analytics/posthog";
