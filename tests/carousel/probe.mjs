@@ -27,16 +27,24 @@ const chrome = spawn(browser, [
   "--headless", "--remote-debugging-port=0", "--disable-gpu", "--no-sandbox",
   "--disable-dev-shm-usage", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
   "--no-first-run", "--disable-background-networking", "--user-data-dir=" + profile, "about:blank",
-], { stdio: "ignore" });
+], { stdio: ["ignore", "ignore", "pipe"] });
+let launchError;
+let browserLog = "";
+chrome.once("error", error => { launchError = error; });
+chrome.stderr.setEncoding("utf8").on("data", chunk => {
+  browserLog = (browserLog + chunk).slice(-4_000);
+});
 let socket;
 const scores = {};
 try {
   let endpoint = null;
-  for (let attempt = 0; attempt < 100 && !endpoint; attempt++) {
+  for (let attempt = 0; attempt < 300 && !endpoint; attempt++) {
+    if (launchError) throw launchError;
+    if (chrome.exitCode !== null || chrome.signalCode) break;
     endpoint = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => null);
     if (!endpoint) await delay(50);
   }
-  assert(endpoint, "Chromium did not start");
+  assert(endpoint, `Chromium did not start\n${browserLog.trim()}`);
   const tabs = await fetch("http://127.0.0.1:" + endpoint.split("\n")[0] + "/json/list").then(r => r.json());
   socket = new WebSocket(tabs.find(tab => tab.type === "page").webSocketDebuggerUrl);
   await new Promise((done, reject) => {
