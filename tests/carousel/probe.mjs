@@ -99,6 +99,7 @@ try {
     );
     window.key = (key) => carousel().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
   `;
+  await cdp("Page.enable");
   await cdp("Page.addScriptToEvaluateOnNewDocument", { source: script });
   async function reset(width = 390, motion = "no-preference") {
     await cdp("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 640 });

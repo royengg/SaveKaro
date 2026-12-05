@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { trialMounts } from "./sandbox.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
@@ -84,20 +85,6 @@ function shuffle(items) {
 const codex = "/home/paseo-agent/remote-ai/bin/codex";
 const { CODEX_HOME: authDir } = process.env;
 assert(authDir && existsSync(join(authDir, "auth.json")), "Use the existing authenticated Codex CLI");
-const runtime = "/home/paseo-agent/remote-ai";
-const mounts = (dir) => [
-  "--ro-bind", "/", "/", "--unshare-user", "--unshare-pid", "--proc", "/proc", "--dev", "/dev",
-  "--tmpfs", "/tmp", "--tmpfs", join(runtime, "tmp"),
-  "--tmpfs", "/home/paseo-agent/workspace", "--tmpfs", "/home/paseo-agent/projects",
-  "--tmpfs", "/home/paseo-agent/.agents", "--bind", dir, root,
-  "--tmpfs", authDir, "--ro-bind", join(authDir, "auth.json"), join(authDir, "auth.json"),
-  ...["node_modules", "backend/node_modules", "frontend/node_modules", "mobile/node_modules",
-    "packages/api-client/node_modules", "packages/contracts/node_modules", ".preview/toolchain/node_modules"]
-    .filter(path => existsSync(join(root, path))).flatMap(path => ["--ro-bind", join(root, path), join(root, path)]),
-  ...["frontend/node_modules/.tmp", "frontend/node_modules/.vite-temp"].flatMap(path => ["--tmpfs", join(root, path)]),
-  "--setenv", "PATH", `${root}/.preview/toolchain/node_modules/.bin:${runtime}/runtime/node/bin:/usr/bin:/bin`,
-  "--chdir", root,
-];
 async function run(entry) {
   const out = join(evidence, entry.id);
   if (existsSync(join(out, "status.json"))) return;
@@ -110,7 +97,7 @@ async function run(entry) {
   const result = await new Promise((done) => {
     child = spawn("strace", [
       "-f", "-qq", "-e", "trace=openat,openat2", ...docs.flatMap(name => ["-P", join(root, name)]),
-      "-o", join(out, "opens.log"), "bwrap", ...mounts(join(out, "repo")),
+      "-o", join(out, "opens.log"), "bwrap", ...trialMounts(root, join(out, "repo"), authDir),
       codex, "exec", "--ephemeral", "--ignore-user-config", "--enable", "skip_host_skill_discovery",
       "--sandbox", "workspace-write", "--json", "-m", reg.executor.model, "-",
     ], { cwd: root, detached: true, stdio: ["pipe", transcript.fd, stderr.fd] });
