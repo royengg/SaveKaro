@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 
 const read = path => readFileSync(path, "utf8");
 const json = path => JSON.parse(read(path));
+const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const data = resolve(process.argv[2] ?? ".preview/agent-text-audit/trials");
 const reg = json(new URL("./preregister.json", import.meta.url));
 const map = json(join(data, "mapping.json"));
@@ -31,15 +33,18 @@ const rows = map.map(run => {
   assert(!toolCommands.some(event => /\b(?:mapping\.json|sealed-recovery|preregister\.json|agent-text-audit\/trials)\b/.test(event.item.aggregated_output || "")),
     `A writer received supervisor information in ${run.id}`);
   const opens = read(join(dir, "opens.log")).split("\n").filter(line => /openat2?\(/.test(line) && /= \d+$/.test(line));
-  const seen = Object.fromEntries(names.map(name => [name, opens.filter(line => line.includes('/' + name + '"'))]));
+  const seen = Object.fromEntries(names.map(name => [name, opens.filter(line => line.includes('"' + join(root, name) + '"'))]));
+  const gitRead = name => toolCommands.some(event => event.item.exit_code === 0 &&
+    /\b(?:git show|git cat-file)\b/.test(event.item.command) &&
+    event.item.command.includes(":" + name) && event.item.aggregated_output);
   for (const name of names) {
-    assert(!seen[name].length || run.docs[name], `Document leak for ${name}`);
+    assert(!(seen[name].length || gitRead(name)) || run.docs[name], `Document leak for ${name}`);
   }
   const automaticallyLoadedRoot = seen["AGENTS.md"].length > 0;
   assert(automaticallyLoadedRoot, "Missing evidence of root instructions");
-  const openedByTool = names.filter(name => name === "AGENTS.md"
+  const openedByTool = names.filter(name => gitRead(name) || (name === "AGENTS.md"
     ? seen[name].length > 1 && toolCommands.some(event => event.item.command.includes(name))
-    : seen[name].length > 0);
+    : seen[name].length > 0));
   const { id, task, points } = json(join(dir, "automatic.json"));
   assert.equal(task, run.task);
   assert.equal(Object.keys(points).length, 8);
