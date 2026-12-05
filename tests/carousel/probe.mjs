@@ -132,7 +132,8 @@ try {
     await js('carousel().dispatchEvent(new PointerEvent("pointerover", {bubbles:true,pointerType:"mouse"}))');
     await delay(35);
     assert.equal(await js("fireRotation()"), false, "hover pause");
-    await js('carousel().dispatchEvent(new PointerEvent("pointerout", {bubbles:true,pointerType:"mouse"})); carousel().querySelector("button").focus()');
+    await reset();
+    await js('carousel().querySelector(".deal-carousel-dots button").dispatchEvent(new FocusEvent("focusin", {bubbles:true}))');
     await delay(35);
     assert.equal(await js("fireRotation()"), false, "focus pause");
   });
@@ -141,7 +142,8 @@ try {
     await js('touch("touchstart", 160)');
     await delay(35);
     assert.equal(await js("fireRotation()"), false, "touch pause");
-    await js('touch("touchcancel", 160);setVisible(false)');
+    await reset();
+    await js('setVisible(false)');
     await delay(35);
     assert.equal(await js("fireRotation()"), false, "hidden tab pause");
   });
