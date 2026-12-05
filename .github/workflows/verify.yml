@@ -1,0 +1,39 @@
+name: Verify SaveKaro
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pull-request:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check pull request destination
+        env:
+          DESTINATION: ${{ github.event.pull_request.base.ref }}
+        run: test "$DESTINATION" = development
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check:api
+      - run: bun run test:transitions
+      - run: bun run build:web
+      - run: node scripts/check-public-documents.mjs
+  release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check direct promotion from development
+        env:
+          PREVIOUS_MAIN: ${{ github.event.before }}
+        run: |
+          git fetch origin development
+          source="$(git rev-parse HEAD^2)"
+          git merge-base --is-ancestor "$source" origin/development
+          node scripts/check-release-topology.mjs HEAD "$PREVIOUS_MAIN" "$source"

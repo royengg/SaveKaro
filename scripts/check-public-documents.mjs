@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+
+const input = process.argv[2] ?? "frontend/dist";
+const live = /^https?:\/\//.test(input);
+const timeout = 10_000;
+async function get(path, status = 200) {
+  if (!live) return { text: await readFile(join(resolve(input), path), "utf8"), headers: new Headers() };
+  const response = await fetch(new URL(path, input), {
+    redirect: "manual", signal: AbortSignal.timeout(timeout),
+  });
+  assert.equal(response.status, status, path);
+  return { text: await response.text(), headers: response.headers };
+}
+
+function locations({ text }, root) {
+  assert.match(text, new RegExp(`<${root} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"`));
+  const urls = [...text.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]));
+  assert(urls.length > 0);
+  assert.equal(new Set(urls.map(url => url.href)).size, urls.length);
+  return urls;
+}
+
+const [index, pages, robots] = await Promise.all([
+  get("/sitemap.xml"), get("/sitemap-pages.xml"), get("/robots.txt"),
+]);
+const children = locations(index, "sitemapindex");
+assert.deepEqual(children.map(url => url.pathname).sort(), ["/sitemap-deals.xml", "/sitemap-pages.xml"]);
+const pageUrls = locations(pages, "urlset");
+const origin = children[0].origin;
+assert(children.every(url => url.origin === origin));
+assert(robots.text.split(/\r?\n/).includes(`Sitemap: ${origin}/sitemap.xml`));
+assert(pageUrls.some(url => url.pathname === "/"));
+assert(pageUrls.some(url => url.pathname === "/myntra-deals"));
+assert(pageUrls.some(url => url.pathname === "/guides/savekaro-vs-desidime"));
+
+for (const url of pageUrls) {
+  assert.equal(url.origin, origin);
+  const path = live ? url.pathname : join(url.pathname, "index.html");
+  const { text, headers } = await get(path);
+  assert.equal((text.match(/<h1[\s>]/g) || []).length, 1, url.pathname);
+  assert.deepEqual([...text.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map(match => match[1]), [url.href]);
+  assert.doesNotMatch(headers.get("X-Robots-Tag") || "", /noindex/i, url.pathname);
+  assert.doesNotMatch(text, /<meta name="robots" content="[^"]*noindex/i, url.pathname);
+}
+if (live) {
+  const deals = locations(await get("/sitemap-deals.xml"), "urlset");
+  const probe = deals[0];
+  assert.equal(probe.origin, origin);
+  await get(probe.pathname);
+  await get("/deal/invalid-public-document-probe", 404);
+  console.log(`Verified ${pageUrls.length} public pages and ${deals.length} deal sitemap entries`);
+} else {
+  const template = await get("/_application.html");
+  assert(template.text.includes("<!-- savekaro:metadata -->") && template.text.includes('<div id="root"></div>'));
+  console.log(`Verified ${pageUrls.length} built public documents`);
+}
