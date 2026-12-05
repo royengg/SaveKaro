@@ -1182,7 +1182,8 @@ function detectCategory(text: string): string {
 
 // Clean title (remove "link in comments", emojis, excessive whitespace)
 function cleanTitle(title: string): string {
-  let cleaned = title
+  const originalTitle = title.toWellFormed();
+  const cleaned = originalTitle
     // Remove specific phrases
     .replace(
       /(link\s+in\s+comments|check\s+comments|see\s+below|read\s+caption)/gi,
@@ -1196,7 +1197,7 @@ function cleanTitle(title: string): string {
     // Remove emojis (simple range check)
     .replace(/[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]/gu, "")
     // Remove lightning bolts etc
-    .replace(/[⚡🔥🚨⚠️✨🎉]/g, "")
+    .replace(/[⚡🔥🚨⚠️✨🎉]/gu, "")
     // Remove excessive symbols
     .replace(/^[!\s\-\|]+|[!\s\-\|]+$/g, "")
     .replace(/\s{2,}/g, " ")
@@ -1204,7 +1205,7 @@ function cleanTitle(title: string): string {
 
   // If result is empty (was just emojis/spam), fallback to original (but trimmed)
   if (cleaned.length < 5) {
-    return title.trim();
+    return originalTitle.trim();
   }
 
   // Capitalize first letter
@@ -1439,9 +1440,15 @@ export async function parseRedditPost(
     return null;
   }
 
+  const description = post.selftext
+    .toWellFormed()
+    .slice(0, 2000)
+    // Drop the first half of an emoji if the length limit split it.
+    .replace(/[\uD800-\uDBFF]$/u, "");
+
   return {
     title: cleanTitle(post.title),
-    description: post.selftext ? post.selftext.slice(0, 2000) : null,
+    description: description || null,
     originalPrice,
     dealPrice,
     discountPercent,
