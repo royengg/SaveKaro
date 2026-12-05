@@ -16,12 +16,15 @@ jobs:
           DESTINATION: ${{ github.event.pull_request.base.ref }}
         run: test "$DESTINATION" = development
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: node scripts/check-doc-links.mjs
+      - run: node --test scripts/merchant-images/policy.test.mjs
       - run: bun run --cwd backend db:generate
         env:
           DATABASE_URL: postgresql://test:test@127.0.0.1:1/test
@@ -33,6 +36,30 @@ jobs:
       - run: bun run test:carousel
         env:
           SAVEKARO_CHROME_BIN: google-chrome
+      - name: Check whether the merchant image runtime changed
+        id: merchant-image-runtime
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- backend/Dockerfile backend/package.json backend/src/merchant-image-worker.ts backend/src/services/merchant-images backend/merchant-image-seccomp.json docker-compose.yml; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the sandboxed merchant browser image
+        if: steps.merchant-image-runtime.outputs.changed == 'true'
+        run: |
+          docker build --file backend/Dockerfile --target merchant-image-worker --tag savekaro-merchant-image-test .
+          docker run --rm --network none --init --shm-size=192m --cap-drop ALL \
+            --security-opt no-new-privileges:true --security-opt seccomp=backend/merchant-image-seccomp.json \
+            --entrypoint bun savekaro-merchant-image-test -e '
+              import { chromium } from "playwright-core";
+              const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, chromiumSandbox: true });
+              try {
+                const page = await browser.newPage();
+                await page.setContent("<h1>Merchant browser</h1>");
+                const screenshot = await page.locator("h1").screenshot();
+                if (!screenshot.length) throw new Error("Chromium did not render the smoke fixture");
+              } finally {
+                await browser.close();
+              }
+            '
   development-merge:
     if: github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.base.ref == 'development'
     runs-on: ubuntu-latest

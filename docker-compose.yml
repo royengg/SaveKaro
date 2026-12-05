@@ -24,6 +24,7 @@ x-backend-environment: &backend-environment
   POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
   POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
   APP_ENV: ${APP_ENV:-production}
+  MERCHANT_IMAGE_HOSTS: ${MERCHANT_IMAGE_HOSTS:-}
 
 services:
   # Redis for Job Queues
@@ -101,6 +102,31 @@ services:
       resources:
         limits:
           memory: 512M
+          cpus: "1.0"
+
+  merchant-image-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: merchant-image-worker
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      NODE_ENV: production
+      MERCHANT_IMAGE_HOSTS: ${MERCHANT_IMAGE_HOSTS:-}
+    restart: unless-stopped
+    init: true
+    shm_size: 192m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./backend/merchant-image-seccomp.json
+    deploy:
+      resources:
+        limits:
+          memory: 768M
           cpus: "1.0"
 
   # Frontend

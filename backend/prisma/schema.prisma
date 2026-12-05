@@ -140,6 +140,7 @@ model Deal {
   upvotes       Upvote[]
   comments      Comment[]
   priceHistory  PriceHistory[]
+  merchantImage DealMerchantImage?
 
   // Metrics
   clickCount    Int @default(0)
@@ -185,6 +186,22 @@ enum DealRegion {
 }
 
 // Categories
+
+model DealMerchantImage {
+  dealId          String    @id
+  deal            Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  nextAttemptAt   DateTime? @default(now())
+  attempts        Int       @default(0)
+  outcome         String?
+  productUrl      String?
+  originalTitle   String?
+  originalImage   String?
+  imageUrl        String?
+  listingTitle    String?
+  validUntil      DateTime?
+
+  @@index([nextAttemptAt])
+}
 
 model Category {
   id    String  @id @default(cuid())
