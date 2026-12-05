@@ -56,10 +56,19 @@ function escape(value) {
 
 function comparison(rows) {
   const card = (label, image, title) => `<div class="card"><div class="label">${label}</div>
-    <div class="media">${image ? `<img src="${escape(image)}" alt="" onerror="this.remove()"><span>Image unavailable</span>` : "<span>No deal image</span>"}</div>
+    <div class="media">${image ? `<img src="${escape(image)}" loading="lazy" decoding="async" alt="" onerror="this.remove()"><span>Image unavailable</span>` : "<span>No deal image</span>"}</div>
     <p>${escape(title)}</p></div>`;
-  const priority = (row) => row.asset ? 2 : Number(row.reason === "current-image-verified");
-  const orderedRows = [...rows.values()].sort((a, b) => priority(b) - priority(a));
+  const results = [...rows.values()];
+  const captures = results.filter((row) => row.asset);
+  const verified = results.filter((row) => row.reason === "current-image-verified");
+  const retained = results.filter((row) => !row.asset && row.reason !== "current-image-verified");
+  const renderRow = (row, label) => {
+    const before = publicHttps(row.imageUrl)?.href;
+    const after = row.asset ? `${prefix}/images/${row.asset}` : before;
+    const title = row.cleanTitle || row.title;
+    return `<article><h2><a href="/deal/${escape(encodeURIComponent(row.id))}">${escape(row.listingTitle || title)}</a></h2>
+      <div class="pair">${card("Original", before, title)}${card(label, after, row.displayTitle || title)}</div></article>`;
+  };
   return `<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>Deal image comparison</title>
     <style>
@@ -71,16 +80,15 @@ function comparison(rows) {
       .label{padding:9px 12px;color:#524e4a;font-size:13px} .media{display:grid;place-items:center;height:clamp(130px,33vw,320px);background:#ecebe9}
       img{max-height:100%;max-width:100%;height:100%;width:100%;object-fit:contain;min-height:0}.media:has(img) span{display:none}
       p{margin:0;padding:12px;overflow-wrap:anywhere} header p{padding:0}
+      details{margin-top:20px} summary{cursor:pointer;padding:10px 0;font-weight:600}
     </style><main><header><a href="/">Open SaveKaro</a><h1>Deal image comparison</h1>
-    <p>${orderedRows.filter((row) => row.asset).length} product captures across ${orderedRows.length} checked deals</p></header>
-    ${orderedRows.map((row) => {
-      const before = publicHttps(row.imageUrl)?.href;
-      const after = row.asset ? `${prefix}/images/${row.asset}` : before;
-      const title = row.cleanTitle || row.title;
-      const label = row.asset ? "Merchant capture" : row.reason === "current-image-verified" ? "Verified original" : "Kept original";
-      return `<article><h2><a href="/deal/${escape(encodeURIComponent(row.id))}">${escape(row.listingTitle || title)}</a></h2>
-        <div class="pair">${card("Original", before, title)}${card(label, after, row.displayTitle || title)}</div></article>`;
-    }).join("")}</main></html>`;
+    <p>${captures.length} product captures · ${verified.length} originals verified · ${results.length} deals checked</p></header>
+    ${captures.map((row) => renderRow(row, "Merchant capture")).join("")}
+    ${verified.length ? `<details><summary>Verified originals (${verified.length})</summary>
+      ${verified.map((row) => renderRow(row, "Verified original")).join("")}</details>` : ""}
+    ${retained.length ? `<details><summary>Other originals kept (${retained.length})</summary>
+      ${retained.map((row) => renderRow(row, "Kept original")).join("")}</details>` : ""}
+    </main></html>`;
 }
 
 function send(res, status, type, body) {
