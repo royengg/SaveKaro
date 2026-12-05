@@ -18,12 +18,14 @@ const api = new URL(values.api);
 if (!["127.0.0.1", "localhost"].includes(api.hostname)) {
   throw new Error("The experiment reads deals from a local SaveKaro API.");
 }
+const maxDeals = 100;
 const count = Number(values.count);
-if (!Number.isInteger(count) || count < 1 || count > 40) {
-  throw new Error("Use a capture count from 1 to 40.");
+const requestedIds = [...new Set(values.deal || [])];
+if (!Number.isInteger(count) || count < 1 || count > maxDeals) {
+  throw new Error(`Use a capture count from 1 to ${maxDeals}.`);
 }
-if ((values.deal || []).some((id) => !/^[a-z0-9]+$/i.test(id)) || (values.deal || []).length > 40) {
-  throw new Error("Provide at most 40 valid deal IDs.");
+if (requestedIds.some((id) => !/^[a-z0-9]+$/i.test(id)) || requestedIds.length > maxDeals) {
+  throw new Error(`Provide at most ${maxDeals} valid deal IDs.`);
 }
 
 async function getData(path) {
@@ -38,13 +40,17 @@ async function getData(path) {
 }
 
 async function loadDeals() {
-  if (values.deal?.length) {
-    return Promise.all([...new Set(values.deal)].map((id) => getData(`/api/deals/${id}`)));
+  if (requestedIds.length) {
+    const batchSize = 6;
+    const deals = [];
+    for (let offset = 0; offset < requestedIds.length; offset += batchSize) {
+      const batch = requestedIds.slice(offset, offset + batchSize);
+      deals.push(...await Promise.all(batch.map((id) => getData(`/api/deals/${id}`))));
+    }
+    return deals;
   }
   const query = new URLSearchParams({ region: values.region, limit: String(count) });
-  const { feed, amazonDeals, myntraDeals } = await getData(`/api/deals/home?${query}`);
-  const unique = new Map([...feed.data, ...amazonDeals, ...myntraDeals].map((deal) => [deal.id, deal]));
-  return [...unique.values()].filter((deal) => deal.region === values.region).slice(0, count);
+  return getData(`/api/deals?${query}`);
 }
 
 const output = resolve(values.output);
@@ -181,21 +187,23 @@ try {
   for (const deal of deals) {
     const snapshot = {
       id: deal.id, title: deal.title, cleanTitle: deal.cleanTitle ?? null, imageUrl: deal.imageUrl ?? null,
-      productUrl: deal.productUrl, category: deal.category?.name ?? null, dealPrice: deal.dealPrice, currency: deal.currency,
+      productUrl: deal.productUrl, region: deal.region, category: deal.category?.name ?? null, dealPrice: deal.dealPrice, currency: deal.currency,
     };
     const target = classifyDestination(deal.productUrl);
     let capture = { reason: target.reason };
+    let attempted = false;
     if (target.store) {
       const key = JSON.stringify([target.url.origin, target.url.pathname, target.url.search, snapshot.imageUrl]);
       if (!results.has(key)) {
-        const result = unavailable.has(target.store.host)
-          ? { reason: "merchant-unavailable-in-batch" }
-          : await saveCandidate(target, deal);
+        attempted = !unavailable.has(target.store.host);
+        const result = attempted
+          ? await saveCandidate(target, deal)
+          : { reason: "merchant-unavailable-in-batch" };
         results.set(key, result);
       }
       capture = results.get(key);
     }
-    const row = { ...snapshot, ...capture };
+    const row = { ...snapshot, ...capture, merchant: target.store?.name ?? null, attempted };
     if (row.asset) row.displayTitle = displayTitle(deal, row.listingTitle);
     rows.push(row);
     console.log(row.id, row.reason, row.displayTitle || row.title);

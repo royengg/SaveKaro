@@ -10,6 +10,6 @@ CHROMIUM_PATH=/path/to/chromium npm run --prefix scripts/merchant-images capture
 node scripts/merchant-images/preview.mjs
 ```
 
-Use repeated `--deal ID` arguments for a specific comparison set or `--region CANADA` for a different feed. The default source is `http://127.0.0.1:3146`. Specify `--api` for a different local API port. The preview serves the built frontend on `http://127.0.0.1:4146` and the comparison at `/__merchant-images/`.
+Use `--count` for up to 100 active deals in a region. Use repeated `--deal ID` arguments for a specific comparison set or `--region CANADA` for a different feed. The capture manifest records which rows reached the browser and why the preview retains an original image. The default source is `http://127.0.0.1:3146`. Specify `--api` for a different local API port. The preview serves the built frontend on `http://127.0.0.1:4146` and the comparison at `/__merchant-images/`.
 
 The preview applies captures only when the deal still has the same root link, title, and source image. The database is read through public deal routes. The preview rejects write requests. Keep the local capture directory private and review each retailer's asset terms before publishing any captures.
