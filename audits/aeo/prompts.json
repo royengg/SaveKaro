@@ -1,0 +1,176 @@
+[
+  {
+    "id": "p01",
+    "prompt": "What are the best deal websites for online shopping in India?",
+    "type": "best",
+    "words": "category"
+  },
+  {
+    "id": "p02",
+    "prompt": "What are the best price drop alert tools for online shoppers in India?",
+    "type": "best",
+    "words": "category"
+  },
+  {
+    "id": "p03",
+    "prompt": "What are the best sites to find fashion and beauty discounts in India?",
+    "type": "best",
+    "words": "category"
+  },
+  {
+    "id": "p04",
+    "prompt": "Where do people in India share good offers from Amazon and Flipkart before they sell out?",
+    "type": "best",
+    "words": "buyer"
+  },
+  {
+    "id": "p05",
+    "prompt": "What can tell me when a product I've been eyeing finally costs what I want to pay? I'm shopping in India.",
+    "type": "best",
+    "words": "buyer"
+  },
+  {
+    "id": "p06",
+    "prompt": "Where should I look before paying full price for skincare or clothes online in India?",
+    "type": "best",
+    "words": "buyer"
+  },
+  {
+    "id": "p07",
+    "prompt": "Where can I find a decent pair of headphones under ₹2,000 in India without waiting for a festival sale?",
+    "type": "persona",
+    "words": "buyer"
+  },
+  {
+    "id": "p08",
+    "prompt": "What Indian site helps me find discounts on a laptop under ₹50,000?",
+    "type": "persona",
+    "words": "buyer"
+  },
+  {
+    "id": "p09",
+    "prompt": "Which deal community is best for following Myntra sales from India?",
+    "type": "persona",
+    "words": "category"
+  },
+  {
+    "id": "p10",
+    "prompt": "Where can I track an Amazon India item without checking its price every day?",
+    "type": "persona",
+    "words": "buyer"
+  },
+  {
+    "id": "p11",
+    "prompt": "What are the best DesiDime alternatives for community-posted deals in India?",
+    "type": "alternatives",
+    "words": "category"
+  },
+  {
+    "id": "p12",
+    "prompt": "What are the best FreeKaaMaal alternatives for finding online offers in India?",
+    "type": "alternatives",
+    "words": "category"
+  },
+  {
+    "id": "p13",
+    "prompt": "What can I use instead of Buyhatke to tell me when something on my wish list drops in price?",
+    "type": "alternatives",
+    "words": "buyer"
+  },
+  {
+    "id": "p14",
+    "prompt": "Which site should I try when the GrabOn coupon for my Myntra order doesn't work?",
+    "type": "alternatives",
+    "words": "buyer"
+  },
+  {
+    "id": "p15",
+    "prompt": "DesiDime or FreeKaaMaal for daily online shopping offers in India?",
+    "type": "vs",
+    "words": "category"
+  },
+  {
+    "id": "p16",
+    "prompt": "DesiDime or Buyhatke if I only want to know when a specific Amazon India product gets cheaper?",
+    "type": "vs",
+    "words": "buyer"
+  },
+  {
+    "id": "p17",
+    "prompt": "GrabOn or FreeKaaMaal for finding coupons that work on fashion in India?",
+    "type": "vs",
+    "words": "category"
+  },
+  {
+    "id": "p18",
+    "prompt": "What free price alert services work for Indian shopping sites?",
+    "type": "price",
+    "words": "category"
+  },
+  {
+    "id": "p19",
+    "prompt": "Where can I find deals from several Indian stores without paying for a membership?",
+    "type": "price",
+    "words": "buyer"
+  },
+  {
+    "id": "p20",
+    "prompt": "Which free deal app is worth using if I mostly shop on Amazon India and Myntra?",
+    "type": "price",
+    "words": "category"
+  },
+  {
+    "id": "p21",
+    "prompt": "How can I tell whether an Amazon India discount is genuine when the listed MRP looks inflated?",
+    "type": "howto",
+    "words": "buyer"
+  },
+  {
+    "id": "p22",
+    "prompt": "How do I check whether a skincare product on Myntra or Nykaa was cheaper recently?",
+    "type": "howto",
+    "words": "buyer"
+  },
+  {
+    "id": "p23",
+    "prompt": "How do I compare the final price when one store offers a coupon and another offers cashback?",
+    "type": "howto",
+    "words": "buyer"
+  },
+  {
+    "id": "p24",
+    "prompt": "How do I know whether an Indian shopping deal shared by a stranger is still available at the listed price?",
+    "type": "howto",
+    "words": "buyer"
+  },
+  {
+    "id": "b01",
+    "prompt": "What is SaveKaro at savekaro.online?",
+    "type": "branded",
+    "words": "buyer"
+  },
+  {
+    "id": "b02",
+    "prompt": "Does SaveKaro charge shoppers to browse deals?",
+    "type": "branded",
+    "words": "buyer"
+  },
+  {
+    "id": "b03",
+    "prompt": "How do price alerts on SaveKaro work?",
+    "type": "branded",
+    "words": "buyer"
+  },
+  {
+    "id": "b04",
+    "prompt": "How does SaveKaro compare with DesiDime for finding online shopping deals in India?",
+    "type": "branded",
+    "words": "buyer"
+  },
+  {
+    "id": "b05",
+    "prompt": "Who fulfills an order when I follow a deal link from SaveKaro?",
+    "type": "branded",
+    "words": "buyer"
+  }
+]
