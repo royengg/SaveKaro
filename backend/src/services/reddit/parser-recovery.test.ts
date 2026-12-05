@@ -94,3 +94,39 @@ test("a valid direct-product post remains parseable without comment requests", a
   expect(result[0]!.redditPostId).toBe("post");
   expect(comments).not.toHaveBeenCalled();
 });
+
+test("scraped deal text preserves flags and avoids splitting emoji at the description limit", async () => {
+  const title = "Best gift for Mom !!! Electric Heating Belt @ 644 🇮🇳";
+  const description = "x".repeat(1999);
+  const deals = await parseRedditPosts([
+    {
+      ...post,
+      title,
+      selftext: description + "🔥",
+      url: "https://amazon.in/dp/B012345678",
+      thumbnail: "https://images.example.test/heating-belt.webp",
+      is_self: false,
+    },
+  ]);
+
+  expect(deals).toHaveLength(1);
+  expect(deals[0]?.title).toBe(title);
+  expect(deals[0]?.description).toBe(description);
+});
+
+test("scraped deal text repairs unpaired surrogates from the source", async () => {
+  const deals = await parseRedditPosts([
+    {
+      ...post,
+      title: "Laptop deal ₹999 \ud83d",
+      selftext: "Community description \uddee",
+      url: "https://amazon.in/dp/B012345678",
+      thumbnail: "https://images.example.test/laptop.webp",
+      is_self: false,
+    },
+  ]);
+
+  expect(deals).toHaveLength(1);
+  expect(deals[0]?.title).toBe("Laptop deal ₹999 �");
+  expect(deals[0]?.description).toBe("Community description �");
+});
