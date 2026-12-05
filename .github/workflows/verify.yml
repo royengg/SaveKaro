@@ -21,6 +21,7 @@ jobs:
           node-version: '24'
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - run: node scripts/check-doc-links.mjs
       - run: bun run --cwd backend db:generate
         env:
           DATABASE_URL: postgresql://test:test@127.0.0.1:1/test
