@@ -9,6 +9,9 @@
     "build:web": "bun run --cwd frontend build",
     "build:api": "bun run --cwd backend build",
     "check:api": "bun run --cwd backend typecheck",
-    "check:mobile": "bun run --cwd mobile typecheck"
+    "check:mobile": "bun run --cwd mobile typecheck",
+    "test:transitions": "node scripts/test-state-machines.mjs",
+    "test:carousel": "node scripts/build-carousel-probe.mjs && node tests/carousel/probe.mjs .preview/carousel-probe .preview/carousel-check --assert",
+    "check:public": "node scripts/check-public-documents.mjs"
   }
 }

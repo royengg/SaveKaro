@@ -1,0 +1,28 @@
+{
+  "report": "2026-12-01",
+  "engine": "gemini",
+  "market": "India",
+  "language": "en-IN",
+  "account": "signed-out",
+  "retestWeeksAfterIndexing": [2, 4],
+  "priorityUrls": [
+    "https://savekaro.online/myntra-deals",
+    "https://savekaro.online/guides/savekaro-vs-desidime",
+    "https://savekaro.online/how-savekaro-works",
+    "https://savekaro.online/how-savekaro-verifies-deals"
+  ],
+  "siteMap": "https://savekaro.online/sitemap.xml",
+  "minimumRecurring": 2,
+  "groups": {
+    "alreadySupported": ["p02", "p05", "p06", "p09", "p11", "p18", "p19", "p20", "p21", "p23", "p24"],
+    "needsInventoryOrComparison": ["p01", "p03", "p04", "p07", "p08", "p12"],
+    "needsPriceHistoryOrMonitoring": ["p10", "p13", "p16", "p22"],
+    "needsVerifiedCoupons": ["p14", "p17"],
+    "competitorOnly": ["p15"]
+  },
+  "ownerActions": [
+    "Inspect indexing and Google-selected canonicals in Search Console.",
+    "Have reviewers independently test dated public offers and the incoming-deal alert workflow.",
+    "Record matched engine settings and retain evidence for recommendations and citations."
+  ]
+}

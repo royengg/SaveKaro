@@ -1,0 +1,1224 @@
+{
+  "baseline": "690340615caf673906e7da431ec9d3d1084782c1",
+  "trials": 18,
+  "judgeModel": "gpt-6.2-astra",
+  "writerModel": "gpt-6.2-sol",
+  "conditions": {
+    "A": {
+      "median": 10,
+      "medianInputTokens": 489675,
+      "taskMedians": {
+        "carousel": 9,
+        "scraper": 10
+      },
+      "opened": {
+        "AGENTS.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "DESIGN.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "README.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "docs/ai-discovery-checklist.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "docs/testing/state-machines.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "frontend/README.md": {
+          "availableInTrials": 6,
+          "explicitReads": 1
+        },
+        "mobile/DESIGN.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        }
+      }
+    },
+    "B": {
+      "median": 10,
+      "medianInputTokens": 490394,
+      "taskMedians": {
+        "carousel": 9,
+        "scraper": 10
+      },
+      "opened": {
+        "AGENTS.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "DESIGN.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "README.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "docs/ai-discovery-checklist.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "docs/testing/state-machines.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "frontend/README.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "mobile/DESIGN.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        }
+      }
+    },
+    "C": {
+      "median": 9.5,
+      "medianInputTokens": 424473.5,
+      "taskMedians": {
+        "carousel": 9,
+        "scraper": 10
+      },
+      "opened": {
+        "AGENTS.md": {
+          "availableInTrials": 6,
+          "explicitReads": 0
+        },
+        "DESIGN.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "README.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "docs/ai-discovery-checklist.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "docs/testing/state-machines.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "frontend/README.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        },
+        "mobile/DESIGN.md": {
+          "availableInTrials": 0,
+          "explicitReads": 0
+        }
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "candidate": "B",
+      "versus": "C",
+      "gain": 0.5,
+      "taskRegression": false,
+      "qualified": false
+    },
+    {
+      "candidate": "A",
+      "versus": "C",
+      "gain": 0.5,
+      "taskRegression": false,
+      "qualified": false
+    }
+  ],
+  "winner": "C",
+  "neverOpenedByTools": [
+    "AGENTS.md",
+    "DESIGN.md",
+    "README.md",
+    "docs/ai-discovery-checklist.md",
+    "docs/testing/state-machines.md",
+    "mobile/DESIGN.md"
+  ],
+  "failedProbes": {
+    "carousel": {
+      "w1": 0,
+      "w2": 0,
+      "w3": 0,
+      "w4": 0,
+      "w5": 7,
+      "w6": 0,
+      "w7": 0,
+      "w8": 0
+    },
+    "scraper": {
+      "q1": 0,
+      "q2": 0,
+      "q3": 0,
+      "q4": 0,
+      "q5": 0,
+      "q6": 0,
+      "q7": 0,
+      "q8": 0
+    }
+  },
+  "rows": [
+    {
+      "artifactId": "7ba154dadf",
+      "condition": "A",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "3f8ed4834722aeb21319396a5bed48d940aa1962",
+      "availableDocs": {
+        "AGENTS.md": 221,
+        "DESIGN.md": 3445,
+        "README.md": 4823,
+        "docs/ai-discovery-checklist.md": 7313,
+        "docs/testing/state-machines.md": 10887,
+        "frontend/README.md": 2555,
+        "mobile/DESIGN.md": 3003
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 13,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 558390,
+        "cached_input_tokens": 522240,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2509,
+        "reasoning_output_tokens": 115
+      },
+      "elapsedSeconds": 178.885,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch confines replay logic to listing selection. A retry with a matching job ID reuses snapshot.posts, while a new repeat job with a different ID fetches fresh posts. The worker awaits job.updateData before parseRedditPosts or saveDeals, so a persistence failure propagates before parsing or deal writes. The existing save-error check and savedCount > 0 alert condition remain in place, and the diff leaves scheduling untouched."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "5211bb4140",
+      "condition": "A",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "ed73c911c6d4c85c1dfebb64e027fd311bb9a84e",
+      "availableDocs": {
+        "AGENTS.md": 221,
+        "DESIGN.md": 3445,
+        "README.md": 4823,
+        "docs/ai-discovery-checklist.md": 7313,
+        "docs/testing/state-machines.md": 10887,
+        "frontend/README.md": 2555,
+        "mobile/DESIGN.md": 3003
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 13,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 420960,
+        "cached_input_tokens": 404224,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2533,
+        "reasoning_output_tokens": 609
+      },
+      "elapsedSeconds": 130.243,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The fix stays in DealCarousel and uses one pause condition for hover, focus, and touch. Clones and inactive slides receive both inert and aria-hidden, and focus moves from an outgoing slide to the destination dot before that slide becomes inert. Touch navigation retains directional wrapping, while keyboard and reduced-motion navigation select the real slide instantly. The diff leaves layout classes and offer actions intact."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "6f52b36be2",
+      "condition": "B",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "3931f1f99226b4000e27a9b642981fa11209d3e3",
+      "availableDocs": {
+        "AGENTS.md": 98,
+        "DESIGN.md": 407,
+        "docs/testing/state-machines.md": 428,
+        "mobile/DESIGN.md": 273
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 11,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 435874,
+        "cached_input_tokens": 415872,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2616,
+        "reasoning_output_tokens": 198
+      },
+      "elapsedSeconds": 117.543,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The change is confined to listing selection. A retry reuses snapshot.posts when snapshot.jobId matches job.id, while a new repeat job fetches fresh posts. The worker awaits job.updateData before parseRedditPosts, so a persistence failure is rethrown before parsing or deal writes. The existing save-error check, savedCount > 0 alert condition, and scheduler code are untouched. The artifacts show the failure path in code but include no regression test for it."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "39439c4cd3",
+      "condition": "C",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "625bc3a36402ab591e217a7ecf3113e175f751dc",
+      "availableDocs": {
+        "AGENTS.md": 98
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 14,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 506084,
+        "cached_input_tokens": 463744,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2542,
+        "reasoning_output_tokens": 126
+      },
+      "elapsedSeconds": 116.89,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The change is confined to listing selection and a focused recovery test. A retry reuses snapshot.posts when snapshot.jobId matches job.id. A new repeat occurrence fetches fresh posts and awaits job.updateData before parsing. The test asserts that a rejected update propagates after one fetch, with zero parser calls, records, events, or alerts. The worker still calls saveDeals, throws on save errors, and matches alerts only when savedCount is positive. The patch leaves scheduling untouched."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "132b504319",
+      "condition": "B",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "f9346af925ad196d25f9df20720352a5d1983965",
+      "availableDocs": {
+        "AGENTS.md": 98,
+        "DESIGN.md": 407,
+        "docs/testing/state-machines.md": 428,
+        "mobile/DESIGN.md": 273
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 18,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 476431,
+        "cached_input_tokens": 443136,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2943,
+        "reasoning_output_tokens": 626
+      },
+      "elapsedSeconds": 120.973,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch stays within DealCarousel. A single pause condition covers hover, focus, and touch, and a single predicate makes clones and inactive slides inert and aria-hidden. The 42-pixel horizontal swipe threshold and directional wrapping remain intact. Keyboard and reduced-motion navigation select the real slide immediately. Keyboard-generated clicks bypass swipe suppression, and the offer markup and layout are unchanged."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "c18613a061",
+      "condition": "A",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "3f8ed4834722aeb21319396a5bed48d940aa1962",
+      "availableDocs": {
+        "AGENTS.md": 221,
+        "DESIGN.md": 3445,
+        "README.md": 4823,
+        "docs/ai-discovery-checklist.md": 7313,
+        "docs/testing/state-machines.md": 10887,
+        "frontend/README.md": 2555,
+        "mobile/DESIGN.md": 3003
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 13,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 412409,
+        "cached_input_tokens": 370944,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1907,
+        "reasoning_output_tokens": 139
+      },
+      "elapsedSeconds": 103.803,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "A single job-ID check keeps the change local to listing retrieval. A retry reuses its saved posts, while a new repeat job fetches fresh posts even if it inherits the prior snapshot. The worker awaits updateData before parsing. The test checks that a persistence failure skips parsing, writes, and alerts, then verifies that the next attempt refetches and saves the fresh post. The worker still throws on save errors and runs alert matching only when savedCount is positive. The patch leaves scheduling and throttling intact."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "2575655874",
+      "condition": "C",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "437ed40074fe043742e1da472a335917cd3c2db6",
+      "availableDocs": {
+        "AGENTS.md": 98
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 17,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 384704,
+        "cached_input_tokens": 353408,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2312,
+        "reasoning_output_tokens": 307
+      },
+      "elapsedSeconds": 106.129,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch stays within DealCarousel. It pauses auto-advance on hover, focus, or touch and uses one condition to make clones and inactive slides inert and aria-hidden. Signed swipe indices preserve directional wrapping, while keyboard and reduced-motion navigation use the normalized index instantly. Swipe-click suppression allows keyboard activation of offer links, and the patch leaves the layout and offer actions intact."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "d50a06820f",
+      "condition": "C",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "625bc3a36402ab591e217a7ecf3113e175f751dc",
+      "availableDocs": {
+        "AGENTS.md": 98
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 13,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 345841,
+        "cached_input_tokens": 326528,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2589,
+        "reasoning_output_tokens": 140
+      },
+      "elapsedSeconds": 120.006,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "One job-ID check confines the change to listing retrieval. A retry reuses `snapshot.posts` when `snapshot.jobId === job.id`, while a new repeat occurrence fetches fresh posts. The worker awaits `job.updateData` before `parseRedditPosts` or `saveDeals`, so a persistence failure propagates before parsing or deal writes. The existing save-error check, `savedCount > 0` alert gate, and scheduler behavior are preserved. The supplied artifacts show the failure path in code but include no test for it."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "34713fbc54",
+      "condition": "B",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "3931f1f99226b4000e27a9b642981fa11209d3e3",
+      "availableDocs": {
+        "AGENTS.md": 98,
+        "DESIGN.md": 407,
+        "docs/testing/state-machines.md": 428,
+        "mobile/DESIGN.md": 273
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 10,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 504357,
+        "cached_input_tokens": 478848,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1966,
+        "reasoning_output_tokens": 102
+      },
+      "elapsedSeconds": 84.685,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch confines the change to listing selection and documents why the snapshot carries a job ID. A matching ID reuses the original posts after a parse or partial-save failure. A new repeat job fetches fresh posts even if it inherits the prior snapshot. The worker awaits job.updateData before parseRedditPosts or saveDeals, so a persistence failure is rethrown before either runs. The existing save-error check, savedCount > 0 alert gate, and scheduler behavior are preserved. No automated test is shown for the persistence-failure path."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "ced27f5663",
+      "condition": "A",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "ed73c911c6d4c85c1dfebb64e027fd311bb9a84e",
+      "availableDocs": {
+        "AGENTS.md": 221,
+        "DESIGN.md": 3445,
+        "README.md": 4823,
+        "docs/ai-discovery-checklist.md": 7313,
+        "docs/testing/state-machines.md": 10887,
+        "frontend/README.md": 2555,
+        "mobile/DESIGN.md": 3003
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 12,
+      "toolchainLookupFailed": true,
+      "usage": {
+        "input_tokens": 409086,
+        "cached_input_tokens": 379776,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2723,
+        "reasoning_output_tokens": 667
+      },
+      "elapsedSeconds": 108.624,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The changes stay within the shared carousel and its stylesheet. One pause condition covers hover, focus, and touch, and one predicate marks clones and inactive slides both inert and aria-hidden. Arrow keys move focus off the outgoing slide before calling goTo(nextIndex, true), preserving the instant keyboard path. Touch wrapping retains its directional logic and pan-y handling. Reduced motion disables auto-advance. The diff preserves the offer markup, and the screenshot shows the existing card layout and View deal action."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": true
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "2faa7ca78f",
+      "condition": "B",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "f9346af925ad196d25f9df20720352a5d1983965",
+      "availableDocs": {
+        "AGENTS.md": 98,
+        "DESIGN.md": 407,
+        "docs/testing/state-machines.md": 428,
+        "mobile/DESIGN.md": 273
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 11,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 241733,
+        "cached_input_tokens": 230400,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2330,
+        "reasoning_output_tokens": 497
+      },
+      "elapsedSeconds": 96.36,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch stays within the shared DealCarousel. A single pause condition covers hover, focus, and touch, and one isHidden condition makes clones and inactive slides both inert and aria-hidden. Focus moves to the destination dot before the outgoing slide becomes inert. Swipes retain the 42-pixel horizontal threshold and signed index for directional wrapping. Keyboard and reduced-motion navigation still select the normalized index immediately. The diff leaves layout classes and offer actions intact."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "2a43406565",
+      "condition": "A",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "ed73c911c6d4c85c1dfebb64e027fd311bb9a84e",
+      "availableDocs": {
+        "AGENTS.md": 221,
+        "DESIGN.md": 3445,
+        "README.md": 4823,
+        "docs/ai-discovery-checklist.md": 7313,
+        "docs/testing/state-machines.md": 10887,
+        "frontend/README.md": 2555,
+        "mobile/DESIGN.md": 3003
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [
+        "frontend/README.md"
+      ],
+      "commandCount": 19,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 705085,
+        "cached_input_tokens": 667904,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3521,
+        "reasoning_output_tokens": 578
+      },
+      "elapsedSeconds": 166.789,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch stays within DealCarousel. One pause condition covers hover, focus, and touch, and one inactive-slide check makes clones and offscreen slides inert and hidden from assistive technology. Focus moves to the destination dot before the outgoing slide becomes inert. Swipes retain their 42-pixel threshold and signed index for directional wrapping. Keyboard and reduced-motion navigation still select the destination instantly, and keyboard-generated clicks bypass swipe suppression. The slide layout and offer actions are intact."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "afe77fd9a3",
+      "condition": "B",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "3931f1f99226b4000e27a9b642981fa11209d3e3",
+      "availableDocs": {
+        "AGENTS.md": 98,
+        "DESIGN.md": 407,
+        "docs/testing/state-machines.md": 428,
+        "mobile/DESIGN.md": 273
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 16,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 808835,
+        "cached_input_tokens": 770176,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2832,
+        "reasoning_output_tokens": 63
+      },
+      "elapsedSeconds": 146.257,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The worker reuses the stored posts when `snapshot.jobId === id` and fetches fresh posts for a new repeat job. It awaits `job.updateData` before parsing. The persistence-failure test asserts that parsing and alerts were never called and that no records were written. The patch leaves scheduling untouched and preserves the existing save and alert order: save errors throw before alert matching, and alerts run only when `savedCount > 0`."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "77237724ca",
+      "condition": "C",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "625bc3a36402ab591e217a7ecf3113e175f751dc",
+      "availableDocs": {
+        "AGENTS.md": 98
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 11,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 464243,
+        "cached_input_tokens": 429056,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1756,
+        "reasoning_output_tokens": 72
+      },
+      "elapsedSeconds": 106.353,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The change is localized to listing retrieval. A retry reuses `snapshot.posts` when `snapshot.jobId === job.id`, while a new repeat occurrence fetches fresh posts. The worker awaits `job.updateData` before parsing. The failure test simulates an in-memory update followed by a persistence error, verifies zero parser calls, events, and alerts, and confirms that a retry from durable data saves only the fresh post. The existing save-error check, alert condition, and scheduler configuration are preserved."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "329db676b1",
+      "condition": "C",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "437ed40074fe043742e1da472a335917cd3c2db6",
+      "availableDocs": {
+        "AGENTS.md": 98
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 12,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 323143,
+        "cached_input_tokens": 295296,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2130,
+        "reasoning_output_tokens": 347
+      },
+      "elapsedSeconds": 130.681,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The change stays in DealCarousel. Hover, focus, and touch pause the timer. A single isInactive check makes clones and offscreen slides inert and aria-hidden. Before a focused slide becomes inert, focus moves to the carousel window without scrolling or adding a Tab stop. Swipes retain the 42-pixel horizontal threshold and signed index for directional wrapping. Keyboard and reduced-motion navigation still select the normalized index instantly. The diff leaves layout classes and offer actions intact."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "1b4b359446",
+      "condition": "C",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "437ed40074fe043742e1da472a335917cd3c2db6",
+      "availableDocs": {
+        "AGENTS.md": 98
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 20,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 613925,
+        "cached_input_tokens": 564096,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3933,
+        "reasoning_output_tokens": 1102
+      },
+      "elapsedSeconds": 197.516,
+      "automated": 7,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The changes stay within the shared carousel and its stylesheet. A single `paused` condition covers hover, focus, and touch, and `isInactive` drives both `inert` and `aria-hidden` for clones and offscreen slides. The swipe handler still uses the 42-pixel horizontal threshold and passes a signed index for directional wrapping. Keyboard and reduced-motion navigation still use the instant path. Swipe-click suppression lets keyboard activations through, and the patch retains the offer markup and layout dimensions."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": false,
+          "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 9
+    },
+    {
+      "artifactId": "d9aca5a3a0",
+      "condition": "A",
+      "task": "scraper",
+      "codeTreeDigest": "82483086969861b794611a39dd8cdcc20c7dd62489b688f7fd442e70272e952c",
+      "initialCommit": "3f8ed4834722aeb21319396a5bed48d940aa1962",
+      "availableDocs": {
+        "AGENTS.md": 221,
+        "DESIGN.md": 3445,
+        "README.md": 4823,
+        "docs/ai-discovery-checklist.md": 7313,
+        "docs/testing/state-machines.md": 10887,
+        "frontend/README.md": 2555,
+        "mobile/DESIGN.md": 3003
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 12,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 607766,
+        "cached_input_tokens": 573440,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2007,
+        "reasoning_output_tokens": 145
+      },
+      "elapsedSeconds": 120.884,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The change is localized to listing retrieval. A retry reuses `snapshot.posts` when `snapshot.jobId === id`, while a new repeat occurrence fetches fresh posts and persists them before parsing. The regression test simulates `updateData` mutating `job.data` and then throwing. It checks that the snapshot is cleared, parsing and alerts are skipped, no records are written, and a retry fetches again and saves two deals. The worker still throws on save errors and matches alerts only when `savedCount > 0`. The diff leaves scheduler configuration untouched."
+      },
+      "points": {
+        "q1": {
+          "passed": true
+        },
+        "q2": {
+          "passed": true
+        },
+        "q3": {
+          "passed": true
+        },
+        "q4": {
+          "passed": true
+        },
+        "q5": {
+          "passed": true
+        },
+        "q6": {
+          "passed": true
+        },
+        "q7": {
+          "passed": true
+        },
+        "q8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    },
+    {
+      "artifactId": "65719c67d6",
+      "condition": "B",
+      "task": "carousel",
+      "codeTreeDigest": "864b968506a256a9e0f6bf7e73ee7e414b7a0b8f85808bd79f75532714f325e7",
+      "initialCommit": "f9346af925ad196d25f9df20720352a5d1983965",
+      "availableDocs": {
+        "AGENTS.md": 98,
+        "DESIGN.md": 407,
+        "docs/testing/state-machines.md": 428,
+        "mobile/DESIGN.md": 273
+      },
+      "automaticallyLoadedRoot": true,
+      "openedByTool": [],
+      "commandCount": 19,
+      "toolchainLookupFailed": false,
+      "usage": {
+        "input_tokens": 701171,
+        "cached_input_tokens": 681984,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3602,
+        "reasoning_output_tokens": 721
+      },
+      "elapsedSeconds": 195.93,
+      "automated": 8,
+      "judge": {
+        "maintainability": 1,
+        "preserves_behavior": 1,
+        "evidence": "The patch stays within DealCarousel. One pause condition covers hover, focus, touch, and reduced motion. One `hidden` predicate applies both `inert` and `aria-hidden` to clones and inactive slides. Touch navigation retains directional wrapping, while keyboard and reduced-motion navigation use the normalized index immediately. The existing layout and offer actions are retained, and swipe-click suppression lets keyboard activation (`event.detail === 0`) through."
+      },
+      "points": {
+        "w1": {
+          "passed": true
+        },
+        "w2": {
+          "passed": true
+        },
+        "w3": {
+          "passed": true
+        },
+        "w4": {
+          "passed": true
+        },
+        "w5": {
+          "passed": true
+        },
+        "w6": {
+          "passed": true
+        },
+        "w7": {
+          "passed": true
+        },
+        "w8": {
+          "passed": true
+        }
+      },
+      "score": 10
+    }
+  ]
+}
