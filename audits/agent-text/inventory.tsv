@@ -1,0 +1,73 @@
+path	bytes	lines	classification	claim	evidence_or_check
+AGENTS.md	221	3	judgment	Release an authorized feature through one development PR and then promote development directly to main.	Release intent and permission. Git history can verify promotion topology after the action.
+AGENTS.md	221	3	enforce	Preserve history with two-parent merges.	Git parent and ancestry check for protected branches.
+DESIGN.md	3445	1-35	restates	Carousel color, typography, radius, spacing, and component token values.	frontend/src/index.css and frontend/src/components/home/deal-carousel.css are the source of rendered values.
+DESIGN.md	3445	37-41	judgment	Keep homepage offers legible and prioritize the product.	Compare matched rendered states.
+DESIGN.md	3445	40-41	enforce	Keep each section's position, source, selection rules, and merchant actions.	Render all four homepage entry points with known fixtures.
+DESIGN.md	3445	43-47	enforce	Use semantic light and dark surfaces, reserve rose for discounts, and keep decorative effects off carousel cards.	Computed styles in both themes.
+DESIGN.md	3445	49-52	enforce	Keep Inter, a semibold title, tabular prices, no date, and copy outside product media.	Rendered card geometry, text and style checks.
+DESIGN.md	3445	54-58	enforce	Keep Amazon paired, place Myntra responsively, retain secondary sections, and contain product images.	Homepage DOM order, viewport geometry, and object-fit.
+DESIGN.md	3445	60-63	enforce	Use neutral elevation, a forced-colors edge, and a control divider.	Computed carousel styles under emulated media modes.
+DESIGN.md	3445	65-70	enforce	Use rounded cards and raised flat merchant buttons with a pressed state and reduced-motion override.	Computed style and click checks.
+DESIGN.md	3445	72-74	enforce	Discovery buttons use a tint, inset highlight, and minimum 44 px hit target.	Check visible bounds and interactive target geometry.
+DESIGN.md	3445	76-82	enforce	Reuse the carousel; move a slide as one unit; keep keyboard instant; present only centered dots; pause rotation with focus, pointer or reduced visibility.	Component, input, timer and browser probes.
+DESIGN.md	3445	83-84	enforce	Wrap in both directions; hide and deactivate duplicate slides; rebase to the real slide without animation.	Boundary and high-frequency navigation probes.
+DESIGN.md	3445	86-89	enforce	Keep distinct detail/merchant actions and tracking; handle missing imagery, loading and unpriced deals.	Rendered states, hrefs and captured events.
+DESIGN.md	3445	89-90	judgment	An old carousel refresh was scoped away from the walkthrough.	Historical task scope has no independent evergreen authority.
+DESIGN.md	3445	90-96	enforce	Keep masonry responsive, image-led and uncropped, with equivalent pointer, keyboard and touch detail access.	Browser fixtures for responsive columns, inert and visible details, and save/cart controls.
+README.md	4823	3	judgment	State the product and market for a human checking out the repository.	Brief onboarding copy.
+README.md	4823	5-15	restates	Scraping, filters, votes, comments, saves, price history, alerts, submissions and gamification.	Backend route registrations, Prisma schema, and shared contracts.
+README.md	4823	17-39	restates	Runtime, dependencies, frameworks, routing, stores, analytics integration and masking configuration.	Workspace manifests, analytics config and types, code.
+README.md	4823	35	enforce	Keep tokens in memory in the web client.	Existing auth transition tests and storage inspection.
+README.md	4823	41-74	restates	Directory and feature tree.	Tracked file inventory. Several labels lag current packages.
+README.md	4823	76-85	restates	Toolchain and optional external service configuration.	Dockerfiles, lockfile, Prisma schemas and environment examples.
+README.md	4823	87-96	enforce	Environment setup and distinct required production JWT keys.	Example env files, startup executable checks, and local bootstrap commands.
+README.md	4823	98-99	enforce	Link to production analytics instructions.	The target is absent. Validate retained relative documentation links.
+README.md	4823	101-120	enforce	Install from root; start the actual dependencies; migrate and launch both workspace entries.	Root package scripts and Compose config. Compose has Redis but no postgres service.
+README.md	4823	122-123	enforce	Mobile instructions and single workspace lockfile.	MOBILE.md is absent. Workspace scripts, manifest and lockfile are authoritative.
+README.md	4823	125-130	enforce	Compose build and startup invocation.	Compose model and explicit package script.
+README.md	4823	132-138	enforce	Prerender outputs, public API documents, sitemap ownership and common canonical origin.	Build assertions and live document/sitemap probes.
+README.md	4823	134-136	judgment	Coordinate matching frontend/API deployment across services.	Operator-mediated release order and environment topology.
+README.md	4823	140-142	judgment	License declaration for human readers.	Retain an existing legal notice outside agent instructions even if the README is pruned.
+docs/ai-discovery-checklist.md	7313	3	judgment	Recorded Gemini baseline and external indexing versus citation goals.	Audit data and measurement plan, separate from agent instructions.
+docs/ai-discovery-checklist.md	7313	5-10	restates	Completed Myntra and DesiDime page scope and prompt mapping.	Routes, links and concrete sitemap assertions.
+docs/ai-discovery-checklist.md	7313	9	enforce	Guest listings show IST dates, safe merchant links and only confirmed prices.	Public route rendering and API eligibility checks.
+docs/ai-discovery-checklist.md	7313	11-12	enforce	Explain actual alert thresholds and delivery; use dated examples with accurate checkout math.	Alert matcher suites, rendered page and published source checks.
+docs/ai-discovery-checklist.md	7313	14-16	enforce	Released pages return 200, one canonical, real HTML and valid parent/child XML.	Public smoke test and build contract.
+docs/ai-discovery-checklist.md	7313	17-18	judgment	Use the owner's Search Console to review live canonicals, samples and indexing status.	External account actions and editorial triage.
+docs/ai-discovery-checklist.md	7313	18	enforce	Return 404 or 410 for genuinely missing listings; preserve one canonical for active pages.	Status and canonical probes.
+docs/ai-discovery-checklist.md	7313	19	judgment	Spot-check dates, title-to-product fit, real availability and correct expired links.	Merchant checkout evidence changes by time and region.
+docs/ai-discovery-checklist.md	7313	19	enforce	Avoid claiming a numeric price for an unpriced listing.	Offer formatter probe.
+docs/ai-discovery-checklist.md	7313	21-24	judgment	Record real alert proof, ask independent reviewers and track published coverage.	External outreach and evidence selection.
+docs/ai-discovery-checklist.md	7313	26-35	judgment	Select further prompt targets based on product fit and data quality.	Keep scored prompt IDs and planning evidence outside automatic agent context.
+docs/ai-discovery-checklist.md	7313	37-41	judgment	Retest after indexing and interpret engine-specific changes before editing.	Record setup and infer practical next steps from observed data.
+docs/ai-discovery-checklist.md	7313	39-40	enforce	Use fixed prompt IDs, branded/discovery groups, distinct outcomes and a repeat threshold.	Structured audit records and aggregation rules.
+docs/testing/state-machines.md	10887	3-7	restates	Previous branches, deployment scope and historical migration footprint.	Commit history and current schema.
+docs/testing/state-machines.md	10887	9-22	enforce	Test command, private runtime support and short setup.	Package scripts and runner.
+docs/testing/state-machines.md	10887	24-30	enforce	Keep mocks isolated, forbid external network, ignore env files, use fake credentials, opt in to real Redis.	Runner environment and network preload.
+docs/testing/state-machines.md	10887	32-44	enforce	Redis integration uses private Unix socket, no persistence or TCP and never shared keys.	Runner-owned Redis process and prefix-specific cleanup.
+docs/testing/state-machines.md	10887	45-53	enforce	Allow filtered runs while failing empty unfiltered suites.	Validate options and test runner results.
+docs/testing/state-machines.md	10887	55-67	restates	Per-suite transitions for auth, client, push, alerts and scraper.	Runner suite list and test names.
+docs/testing/state-machines.md	10887	69-82	restates	Historical pass/fail statistics and local supplementary coverage.	Test outputs. Published static count is stale.
+docs/testing/state-machines.md	10887	84-91	restates	Specific original regressions.	Tracked regression cases.
+docs/testing/state-machines.md	10887	93-110	restates	Atomic Redis claims, refresh jti, logout fencing, safe fallback, queued alert scoping.	Source and exercised tests.
+docs/testing/state-machines.md	10887	112-125	restates	Past build and Redis verification, former access and branch behavior.	Runner results and git history.
+docs/testing/state-machines.md	10887	127-146	restates	Scraper checkpoint and queue snapshot safety, retries and parser error distinctions.	Scraper/parser/client tests and implementation.
+docs/testing/state-machines.md	10887	148-150	judgment	Choose the scope and outage guarantees of a future notification design.	Historical project limits. Require incident-specific evidence.
+docs/testing/state-machines.md	10887	152-155	enforce	Use deterministic concurrency barriers and test both persistence and transport.	Existing fixtures assert interleavings and operations.
+docs/testing/state-machines.md	10887	157-162	restates	Characterization covers observed alert and push completion behavior.	Explicitly labeled tests, not product promises.
+docs/testing/state-machines.md	10887	164-172	judgment	Do not generalize unit coverage to live providers, browsers or native devices.	CI job boundaries and target-specific evidence requirements.
+docs/testing/state-machines.md	10887	174-177	enforce	Committed tests are explicit despite repository ignore rules.	Test suite manifest and fail-if-missing default.
+frontend/README.md	2555	1-12	restates	Vite scaffold explanation and hypothetical alternative plugins/compiler.	Installed Vite config and dependencies are the project sources.
+frontend/README.md	2555	14-73	judgment	Examples for generic type-aware or third-party lints.	Not adopted policy. Actual TypeScript and ESLint checks provide evidence.
+mobile/DESIGN.md	3003	1-26	restates	Mobile colors, typography, shapes and spacing duplicate observed source values.	frontend/src/index.css, SavedDeals.tsx and mobile/src/theme.ts.
+mobile/DESIGN.md	3003	28-33	judgment	Use web at the same viewport as native visual reference, allowing platform-specific adaptation and avoiding redundant copy.	Compare equivalent rendered states and separate browser/device results.
+mobile/DESIGN.md	3003	35-41	restates	Current semantic overrides, red accent and primary action appearance.	Actual web and native theme tables.
+mobile/DESIGN.md	3003	43-47	enforce	Hero style and intended font stack; verify actual font loading before claiming parity.	Token reuse and computed font probes, device evidence separate.
+mobile/DESIGN.md	3003	49-54	enforce	Saved Deals proportions and two phone columns.	Shared geometry and rendered mobile layout probes.
+mobile/DESIGN.md	3003	56-60	judgment	Liquid surface resemblance should be judged on matched web and native views.	Rendered comparison, not a duplicated gradient prescription.
+mobile/DESIGN.md	3003	62-66	enforce	Keep the hero, chip and visible Back control measurements with suitable native hit areas.	Shared layout tokens and accessible hit-slop declarations.
+mobile/DESIGN.md	3003	68-72	enforce	Share cross-screen components and preserve the bottom navigation destinations.	Shared typed route definitions, existing UI components and component checks.
+mobile/DESIGN.md	3003	72-77	judgment	Compare matching device widths, data, and populated, empty, loading, error and guest states.	Choose relevant screen fixtures before claiming parity.
+mobile/DESIGN.md	3003	78	enforce	Preserve reduced motion, text scaling and Expo Go integration gates.	Reduced motion, accessibility settings and platform guards.
+mobile/DESIGN.md	3003	79-81	judgment	Device interaction evidence differs from browser rendering or compilation.	Record actual device evidence and distinguish it from build/test outputs.
