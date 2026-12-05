@@ -1,3 +1,4 @@
+import { useDealImage } from "@/hooks/useDealImage";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useInView } from "react-intersection-observer";
@@ -58,6 +59,7 @@ import { formatTimeAgo } from "@/lib/time";
 export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
   const { data: deal, isLoading, error } = useDeal(id || "");
+  const { imageUrl, onImageError } = useDealImage(deal);
   const metaTitle = deal?.cleanTitle || deal?.title || "Deal not found";
   const detailMetaDescription = deal
     ? [
@@ -259,10 +261,11 @@ export default function DealDetail() {
           <div className="mt-4 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
             <section className="min-w-0 space-y-4 md:space-y-6">
               <div className="relative mx-auto w-full max-w-[860px] overflow-hidden rounded-[24px] border bg-secondary md:rounded-2xl">
-                {deal.imageUrl ? (
+                {imageUrl ? (
                   <div className="flex w-full justify-center bg-secondary/60">
                     <img
-                      src={deal.imageUrl}
+                      src={imageUrl}
+                      onError={onImageError}
                       alt={deal.title}
                       className="h-auto w-full max-h-[42vh] object-contain sm:max-h-[48vh] md:max-h-[68vh]"
                       decoding="async"

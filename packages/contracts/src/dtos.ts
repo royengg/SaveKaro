@@ -84,6 +84,7 @@ export interface Deal {
   productUrl: string;
   affiliateUrl?: string | null;
   imageUrl: string | null;
+  originalImageUrl?: string | null;
   store: string | null;
   currency: string;
   region: DealRegion;

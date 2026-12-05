@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Deal } from "@savekaro/contracts";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View, type ImageProps } from "react-native";
+import { useDealImage } from "../../hooks/useDealImage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowRight, Clock, Tag } from "lucide-react-native";
@@ -10,6 +11,15 @@ import { openDealStore } from "../../lib/deal-links";
 import { formatPrice } from "../../components/DealCard";
 import { Text } from "../../components/ui";
 import { colors } from "../../theme";
+function ShowcaseImage({
+  deal, fallback = null, style, resizeMode,
+}: Pick<ImageProps, "style" | "resizeMode"> & { deal: Deal; fallback?: ReactNode }) {
+  const { imageUrl, onImageError } = useDealImage(deal);
+  return imageUrl
+    ? <Image source={{ uri: imageUrl }} style={style} resizeMode={resizeMode} onError={onImageError} />
+    : fallback;
+}
+
 interface HomeData {
   amazonDeals: Deal[];
   myntraDeals: Deal[];
@@ -92,13 +102,7 @@ function FeatureRail({ title, deals }: { title: string; deals: Deal[] }) {
               key={deal.id}
               style={{ width, height: 224, backgroundColor: "#442a42" }}
             >
-              {deal.imageUrl && (
-                <Image
-                  source={{ uri: deal.imageUrl }}
-                  style={{ position: "absolute", inset: 0 }}
-                  resizeMode="cover"
-                />
-              )}
+              <ShowcaseImage deal={deal} style={{ position: "absolute", inset: 0 }} resizeMode="cover" />
               <LinearGradient
                 colors={["rgba(0,0,0,.12)", "rgba(0,0,0,.7)"]}
                 style={{ position: "absolute", inset: 0 }}
@@ -484,15 +488,12 @@ function MerchantRail({
                           : styles.amazonImage
                       }
                     >
-                      {deal.imageUrl ? (
-                        <Image
-                          source={{ uri: deal.imageUrl }}
-                          style={{ width: "100%", height: "100%" }}
-                          resizeMode="contain"
-                        />
-                      ) : (
-                        <Tag size={42} color={colors.muted} />
-                      )}
+                      <ShowcaseImage
+                        deal={deal}
+                        fallback={<Tag size={42} color={colors.muted} />}
+                        style={{ width: "100%", height: "100%" }}
+                        resizeMode="contain"
+                      />
                     </Pressable>
                   </View>
                   {brand === "Amazon" && (

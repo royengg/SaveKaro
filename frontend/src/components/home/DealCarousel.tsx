@@ -1,3 +1,4 @@
+import { useDealImage } from "@/hooks/useDealImage";
 import {
   useCallback,
   useEffect,
@@ -79,19 +80,19 @@ function DealImage({
   priority: boolean;
   eager?: boolean;
 }) {
-  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const { imageUrl, onImageError } = useDealImage(deal);
   return (
     <div className="deal-carousel-media">
-      {deal.imageUrl && failedSource !== deal.imageUrl ? (
+      {imageUrl ? (
         <img
-          src={deal.imageUrl}
+          src={imageUrl}
           alt={deal.cleanTitle || deal.title}
           width={600}
           height={600}
           loading={priority || eager ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"
-          onError={() => setFailedSource(deal.imageUrl)}
+          onError={onImageError}
         />
       ) : (
         <span className="deal-carousel-image-fallback" aria-hidden="true">

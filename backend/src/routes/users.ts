@@ -6,6 +6,8 @@ import { updatePreferencesSchema, UpdatePreferencesInput } from "../schemas";
 import { parsePaginationFromContext, createPaginationResponse } from "../lib/pagination";
 import { successResponse, paginatedSuccessResponse } from "../lib/responses";
 import { preferModernImageUrl } from "../lib/image";
+import { toClientDeal } from "../services/deal-query";
+import { merchantImageSelect } from "../services/merchant-images/presentation";
 
 const users = new Hono();
 const SAVED_SIGNAL_LIMIT = 200;
@@ -99,6 +101,7 @@ users.get("/me/saved", requireAuth, async (c) => {
             discountPercent: true,
             productUrl: true,
             imageUrl: true,
+            merchantImage: { select: merchantImageSelect },
             store: true,
             source: true,
             region: true,
@@ -126,16 +129,7 @@ users.get("/me/saved", requireAuth, async (c) => {
 
   return c.json(
     paginatedSuccessResponse(
-      savedDeals.map((sd: any) => {
-        const { commentCount, ...deal } = sd.deal;
-        return {
-          ...deal,
-          _count: {
-            comments: commentCount,
-          },
-          imageUrl: preferModernImageUrl(deal.imageUrl),
-        };
-      }),
+      savedDeals.map((entry) => toClientDeal(entry.deal)),
       createPaginationResponse(total, page, limit)
     )
   );

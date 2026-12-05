@@ -4,6 +4,7 @@ import { injectAffiliateTag } from "./affiliate-service";
 import { preferModernImageUrl } from "../lib/image";
 import { getStoreKeyFromFilter } from "../lib/store-key";
 import type { DealQueryInput } from "../schemas";
+import { getMerchantImageOverride, merchantImageSelect } from "./merchant-images/presentation";
 
 // --- Active deal condition ---
 
@@ -130,6 +131,7 @@ export function getDealListSelect(includeSubmittedBy: boolean) {
     discountPercent: true,
     productUrl: true,
     imageUrl: true,
+    merchantImage: { select: merchantImageSelect },
     store: true,
     source: true,
     region: true,
@@ -153,12 +155,16 @@ export function getDealListSelect(includeSubmittedBy: boolean) {
 }
 
 export function toClientDeal<T extends Record<string, any>>(deal: T) {
-  const { commentCount, _count, ...rest } = deal;
+  const { commentCount, _count, merchantImage, ...rest } = deal;
   const comments =
     typeof commentCount === "number" ? commentCount : _count?.comments;
 
   return {
     ...rest,
+    ...(Object.hasOwn(deal, "imageUrl") ? { imageUrl: preferModernImageUrl(deal.imageUrl) } : {}),
+    ...(merchantImage ? getMerchantImageOverride({
+      title: deal.title, cleanTitle: deal.cleanTitle, productUrl: deal.productUrl, imageUrl: deal.imageUrl,
+    }, merchantImage) : {}),
     ...(typeof comments === "number"
       ? {
           _count: {
@@ -177,7 +183,6 @@ export function serializeDealsForClient<T extends Record<string, any>>(dealsList
     ...toClientDeal(deal),
     description: null,
     affiliateUrl: injectAffiliateTag(deal.productUrl, deal.store, deal.region),
-    imageUrl: preferModernImageUrl(deal.imageUrl),
   }));
 }
 

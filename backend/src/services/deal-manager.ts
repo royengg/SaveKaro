@@ -621,6 +621,17 @@ export class DealManager {
           updateData.titleProcessedAt = null;
         }
 
+        if (existingDeal && (
+          shouldUpgradeUrl || existingDeal.title !== deal.title || (!existingDeal.imageUrl && deal.imageUrl)
+        )) {
+          updateData.merchantImage = {
+            upsert: {
+              create: {},
+              update: { nextAttemptAt: new Date(), attempts: 0, outcome: null },
+            },
+          };
+        }
+
         const upsertedDeal = await prisma.deal.upsert({
           where: { redditPostId: deal.redditPostId },
           update: updateData,
@@ -640,6 +651,7 @@ export class DealManager {
             }),
             source: "REDDIT",
             region: region,
+            merchantImage: { create: {} },
             redditPostId: deal.redditPostId,
             redditScore: deal.redditScore,
             categoryId: category.id,
