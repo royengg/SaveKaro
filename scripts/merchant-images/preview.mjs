@@ -56,7 +56,7 @@ function escape(value) {
 
 function comparison(rows) {
   const card = (label, image, title) => `<div class="card"><div class="label">${label}</div>
-    <div class="media">${image ? `<img src="${escape(image)}" alt="">` : "<span>No deal image</span>"}</div>
+    <div class="media">${image ? `<img src="${escape(image)}" alt="" onerror="this.remove()"><span>Image unavailable</span>` : "<span>No deal image</span>"}</div>
     <p>${escape(title)}</p></div>`;
   const orderedRows = [...rows.values()].sort((a, b) => Number(Boolean(b.asset)) - Number(Boolean(a.asset)));
   return `<!doctype html><html lang="en"><meta charset="utf-8">
@@ -68,7 +68,7 @@ function comparison(rows) {
       h2{margin:0 0 12px;font-size:16px} .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .card{overflow:hidden;background:#f6f6f5;border-radius:12px;min-width:0}
       .label{padding:9px 12px;color:#524e4a;font-size:13px} .media{display:grid;place-items:center;height:clamp(130px,33vw,320px);background:#ecebe9}
-      img{max-height:100%;max-width:100%;height:100%;width:100%;object-fit:contain;min-height:0}
+      img{max-height:100%;max-width:100%;height:100%;width:100%;object-fit:contain;min-height:0}.media:has(img) span{display:none}
       p{margin:0;padding:12px;overflow-wrap:anywhere} header p{padding:0}
     </style><main><header><a href="/">Open SaveKaro</a><h1>Deal image comparison</h1>
     <p>${orderedRows.filter((row) => row.asset).length} product captures across ${orderedRows.length} checked deals</p></header>

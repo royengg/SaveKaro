@@ -196,9 +196,10 @@ try {
     if (row.asset) row.displayTitle = displayTitle(deal, row.listingTitle);
     rows.push(row);
     console.log(row.id, row.reason, row.displayTitle || row.title);
-    await writeFile(join(output, "manifest.tmp"), JSON.stringify({ generatedAt: new Date().toISOString(), rows }, null, 2));
-    await rename(join(output, "manifest.tmp"), join(output, "manifest.json"));
   }
+  const pending = join(output, `manifest-${process.pid}.tmp`);
+  await writeFile(pending, JSON.stringify({ generatedAt: new Date().toISOString(), rows }, null, 2));
+  await rename(pending, join(output, "manifest.json"));
 } finally {
   await browser.close();
 }
