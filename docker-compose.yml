@@ -120,6 +120,7 @@ services:
     init: true
     shm_size: 192m
     cap_drop: [ALL]
+    cap_add: [SYS_CHROOT]
     security_opt:
       - no-new-privileges:true
       - seccomp=./backend/merchant-image-seccomp.json

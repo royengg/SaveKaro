@@ -46,7 +46,7 @@ jobs:
         if: steps.merchant-image-runtime.outputs.changed == 'true'
         run: |
           docker build --file backend/Dockerfile --target merchant-image-worker --tag savekaro-merchant-image-test .
-          docker run --rm --network none --init --shm-size=192m --cap-drop ALL \
+          docker run --rm --network none --init --shm-size=192m --cap-drop ALL --cap-add SYS_CHROOT \
             --security-opt no-new-privileges:true --security-opt seccomp=backend/merchant-image-seccomp.json \
             --entrypoint bun savekaro-merchant-image-test -e '
               import { chromium } from "playwright-core";
