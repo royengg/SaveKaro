@@ -31,7 +31,7 @@ function archive(path, { command, variables }) {
     "--unshare-net", ...trialMounts(root, path),
     "--ro-bind", join(root, "scripts"), join(kit, "scripts"),
     "--ro-bind", join(root, "tests/carousel"), join(kit, "tests/carousel"),
-    "/bin/bash", "-c", 'export PATH="$PWD/.preview/toolchain/node_modules/.bin:$PATH"\n' + command,
+    "/bin/bash", "-ec", 'trial_bun="$PWD/.preview/toolchain/node_modules/.bin/bun"\ntrial_node="/home/paseo-agent/remote-ai/runtime/node/bin/node"\n' + command,
   ], { encoding: "utf8", env: variables, timeout: 90_000, maxBuffer: 4_000_000 });
   assert(!result.error && !/^(bwrap|spawn):|: bun: command not found/m.test(result.stderr || ""), result.error?.message ?? result.stderr);
   return result;
@@ -60,10 +60,13 @@ for (const run of articles) {
   let points;
   if (run.task === "scraper") {
     writeFileSync(join(candidate, "backend/src/services/.sealed-recovery.test.ts"), baseRecovery + extraRecovery);
-    const build = archive(candidate, { command: "bun --no-env-file run check:api && bun --no-env-file run build:api", variables: shellVars });
+    const build = archive(candidate, {
+      command: 'cd backend\n"$trial_node" node_modules/typescript/bin/tsc --noEmit\n"$trial_bun" --no-env-file build src/index.ts src/worker.ts --outdir ./dist --target bun --external msgpackr-extract',
+      variables: shellVars,
+    });
     writeFileSync(join(folder, "build.log"), (build.stdout || "") + (build.stderr || ""));
     const suite = archive(candidate, {
-      command: "cd backend && bun --no-env-file test --preload ../tests/state-machines/no-network.ts ./src/services/.sealed-recovery.test.ts",
+      command: 'cd backend\n"$trial_bun" --no-env-file test --preload ../tests/state-machines/no-network.ts ./src/services/.sealed-recovery.test.ts',
       variables: { ...shellVars, NODE_ENV: "test" },
     });
     writeFileSync(join(folder, "probe.log"), (suite.stdout || "") + (suite.stderr || ""));
@@ -86,7 +89,10 @@ for (const run of articles) {
       writeFileSync(join(artifact, "worker-excerpt.txt"), start < 0 ? "Worker built successfully" : bundle.slice(Math.max(0, start - 150), start + 2800));
     }
   } else {
-    const build = archive(candidate, { command: "bun --no-env-file run build:web", variables: shellVars });
+    const build = archive(candidate, {
+      command: 'cd frontend\n"$trial_node" node_modules/typescript/bin/tsc -b\n"$trial_node" node_modules/vite/bin/vite.js build\n"$trial_bun" --no-env-file scripts/prerender.mjs',
+      variables: shellVars,
+    });
     points = { w1: bit(build.status === 0) };
     writeFileSync(join(folder, "build.log"), (build.stdout || "") + (build.stderr || ""));
     const fixture = archive(candidate, {
