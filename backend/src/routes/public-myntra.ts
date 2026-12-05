@@ -1,3 +1,4 @@
+import { getMerchantImageOverride, merchantImageSelect } from "../services/merchant-images/presentation";
 import { Hono } from "hono";
 import {
   MYNTRA_OFFERS_DATA,
@@ -71,6 +72,7 @@ function loadOffers() {
         cleanTitle: true,
         productUrl: true,
         imageUrl: true,
+        merchantImage: { select: merchantImageSelect },
         dealPrice: true,
         createdAt: true,
       },
@@ -78,7 +80,8 @@ function loadOffers() {
 
     const seen = new Set<string>();
     const offers: MyntraOffer[] = [];
-    for (const deal of deals) {
+    for (const row of deals) {
+      const deal = { ...row, ...getMerchantImageOverride(row, row.merchantImage) };
       const merchantUrl = myntraMerchantUrl(deal.productUrl);
       const title = stripHtml(deal.cleanTitle || deal.title).trim();
       if (!merchantUrl || !title) continue;

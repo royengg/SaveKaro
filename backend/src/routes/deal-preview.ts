@@ -1,3 +1,4 @@
+import { getMerchantImageOverride, merchantImageSelect } from "../services/merchant-images/presentation";
 import { Hono } from "hono";
 import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
@@ -302,7 +303,7 @@ dealPreview.get("/deal/:id", async (c) => {
   const id = c.req.param("id");
   const appDocument = c.req.header("X-SaveKaro-Document") === "app";
   try {
-    const deal = await prisma.deal.findUnique({
+    const row = await prisma.deal.findUnique({
       where: { id },
       select: {
         id: true,
@@ -314,6 +315,7 @@ dealPreview.get("/deal/:id", async (c) => {
         dealPrice: true,
         currency: true,
         imageUrl: true,
+        merchantImage: { select: merchantImageSelect },
         productUrl: true,
         region: true,
         status: true,
@@ -323,7 +325,7 @@ dealPreview.get("/deal/:id", async (c) => {
       },
     });
 
-    if (!deal) {
+    if (!row) {
       const head = {
         title: "Deal not found | SaveKaro",
         description: "This deal may have been removed or the link is incorrect.",
@@ -340,6 +342,7 @@ dealPreview.get("/deal/:id", async (c) => {
       );
     }
 
+    const deal = { ...row, ...getMerchantImageOverride(row, row.merchantImage) };
     const canonicalUrl = `${FRONTEND_URL}/deal/${encodeURIComponent(deal.id)}`;
     const displayTitle = stripHtml(deal.title).trim() || "SaveKaro deal";
     const title = stripHtml(deal.cleanTitle ?? "").trim() || displayTitle;

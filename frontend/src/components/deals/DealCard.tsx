@@ -1,3 +1,4 @@
+import { useDealImage } from "@/hooks/useDealImage";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -94,7 +95,7 @@ function DealCardComponent({
   const detailPrefetchTimerRef = useRef<number | null>(null);
   const impressionCapturedRef = useRef(false);
   const impressionKeyRef = useRef<string | null>(null);
-  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const { imageUrl, onImageError } = useDealImage(deal);
   const detailsId = useId();
   const [hovered, setHovered] = useState(false);
   const [keyboardFocused, setKeyboardFocused] = useState(false);
@@ -292,16 +293,16 @@ function DealCardComponent({
           className="deal-card-image-link"
           aria-label={`Open deal page for ${title}`}
         >
-          {deal.imageUrl && failedImage !== deal.imageUrl ? (
+          {imageUrl ? (
             <img
-              src={deal.imageUrl}
+              src={imageUrl}
               alt={title}
               loading={isPriority ? "eager" : "lazy"}
               fetchPriority={isPriority ? "high" : "auto"}
               decoding="async"
               width={800}
               height={1000}
-              onError={() => setFailedImage(deal.imageUrl)}
+              onError={onImageError}
             />
           ) : (
             <div className="deal-card-image-fallback" aria-hidden="true">

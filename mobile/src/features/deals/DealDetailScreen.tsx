@@ -1,3 +1,4 @@
+import { useDealImage } from "../../hooks/useDealImage";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -177,7 +178,7 @@ export default function DealDetailScreen() {
     },
     onError: (error) => Alert.alert("Could not update deal", error.message),
   });
-  const imageUrl = query.data?.imageUrl;
+  const { imageUrl, onImageError } = useDealImage(query.data);
   useEffect(() => {
     let active = true;
     setImageRatio(16 / 9);
@@ -238,9 +239,10 @@ export default function DealDetailScreen() {
       >
         <PageBackButton />
         <View style={styles.imageFrame}>
-          {deal.imageUrl ? (
+          {imageUrl ? (
             <Image
-              source={{ uri: deal.imageUrl }}
+              source={{ uri: imageUrl }}
+              onError={onImageError}
               style={{
                 width: "100%",
                 height: Math.min(

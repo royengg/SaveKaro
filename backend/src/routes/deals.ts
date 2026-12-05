@@ -31,7 +31,7 @@ import { successResponse, errorResponse, notFoundResponse } from "../lib/respons
 import { validateOwnershipOrAdmin } from "../lib/ownership";
 import { DealManager } from "../services/deal-manager";
 import { CACHE_TTL } from "../config/constants";
-import { preferModernImageUrl } from "../lib/image";
+import { merchantImageSelect } from "../services/merchant-images/presentation";
 import { resolveAmazonProductUrl } from "../services/amazon-url-service";
 import { setNoStoreHeaders, setPublicCacheHeaders } from "../lib/http-cache";
 import { getCanonicalStoreKey } from "../lib/store-key";
@@ -439,6 +439,7 @@ deals.get("/:id", async (c) => {
           discountPercent: true,
           productUrl: true,
           imageUrl: true,
+          merchantImage: { select: merchantImageSelect },
           store: true,
           source: true,
           region: true,
@@ -477,7 +478,6 @@ deals.get("/:id", async (c) => {
           deal.store,
           deal.region,
         ),
-        imageUrl: preferModernImageUrl(deal.imageUrl),
       };
     },
   );

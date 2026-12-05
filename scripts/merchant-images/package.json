@@ -1,0 +1,12 @@
+{
+  "name": "savekaro-merchant-image-experiment",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
