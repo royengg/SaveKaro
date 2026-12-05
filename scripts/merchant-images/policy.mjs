@@ -31,11 +31,19 @@ const stores = [
     media: ["www.hp.com", "hp.widen.net", "in-media.apjonlinecdn.com", "ssl-product-images.www8-hp.com"],
   },
   {
+    name: "Creality",
+    host: "store.creality.com",
+    path: /^\/ca\/products\/([a-z0-9-]+)\/?$/i,
+    title: "h1",
+    gallery: ".swiper-slide img",
+    media: ["cdn.shopify.com", "store.creality.com"],
+  },
+  {
     name: "Costco Canada",
     host: "www.costco.ca",
     path: /(?:\/p\/[^?#]+\/|\.product\.)(\d{7,})(?:\.html|\/)?$/i,
     title: "h1",
-    gallery: "[class*='gallery' i] img, [class*='product-image' i] img",
+    gallery: "img[alt*='Enlarge Product Preview'], [class*='product-image' i] img",
     media: ["gdx-assets.costco.com", "images.costco-static.com", "mobilecontent.costco.com"],
   },
 ];
