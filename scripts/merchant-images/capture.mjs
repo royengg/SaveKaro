@@ -64,6 +64,19 @@ const rows = [];
 const results = new Map();
 const unavailable = new Set();
 
+async function fulfillWithoutRedirects(route) {
+  try {
+    const response = await route.fetch({ maxRedirects: 0, timeout: 6500 });
+    if (response.status() >= 300 && response.status() < 400) {
+      await route.abort();
+    } else {
+      await route.fulfill({ response });
+    }
+  } catch {
+    await route.abort().catch(() => {});
+  }
+}
+
 async function saveCandidate(target, deal) {
   const { store, url, id } = target;
   const context = await browser.newContext({
@@ -88,16 +101,7 @@ async function saveCandidate(target, deal) {
         await route.abort();
         return;
       }
-      try {
-        const response = await route.fetch({ maxRedirects: 0, timeout: 6500 });
-        if (response.status() >= 300 && response.status() < 400) {
-          await route.abort();
-        } else {
-          await route.fulfill({ response });
-        }
-      } catch {
-        await route.abort().catch(() => {});
-      }
+      await fulfillWithoutRedirects(route);
     });
 
     const response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 14_000 });
@@ -135,9 +139,12 @@ async function saveCandidate(target, deal) {
       const galleryImages = [...document.querySelectorAll(gallery || "h1 ~ [itemprop=image]")];
       const sources = [
         ...productImages.map((image) => typeof image === "string" ? image : image?.url || image?.contentUrl),
-        ...galleryImages.slice(0, 24).map((image) =>
-          image.getAttribute("data-old-hires") || image.currentSrc || image.getAttribute("src") ||
-          getComputedStyle(image).backgroundImage.match(/^url\("(.*)"\)$/)?.[1]),
+        ...galleryImages.slice(0, 24).flatMap((image) => [
+          image.getAttribute("data-old-hires"),
+          image.currentSrc,
+          image.getAttribute("src"),
+          getComputedStyle(image).backgroundImage.match(/^url\("(.*)"\)$/)?.[1],
+        ]),
       ];
       return [...new Set(sources.filter(Boolean).map((source) => {
         try { return new URL(source, location.href).href; } catch { return ""; }
@@ -146,11 +153,22 @@ async function saveCandidate(target, deal) {
 
     // Capture just the verified merchant asset in a clean Playwright frame.
     const frame = await context.newPage();
+    let selectedImageUrl;
+    await frame.route("**/*", async (route) => {
+      const request = route.request();
+      // This frame can load only the current gallery candidate, independently of the listing's resource budget.
+      if (request.resourceType() !== "image" || request.method() !== "GET" || request.url() !== selectedImageUrl) {
+        await route.abort();
+        return;
+      }
+      await fulfillWithoutRedirects(route);
+    });
     await frame.setContent('<style>body{margin:0}img{display:block;max-width:1080px;max-height:1080px;object-fit:contain}</style><img>');
     for (const asset of images.slice(0, 8)) {
       const imageUrl = publicHttps(asset);
       if (!imageUrl || !allowed.has(imageUrl.hostname) ||
           /(?:logo|placeholder|spinner|no.?image|sprite|payment|\.(?:svg|gif)$)/i.test(imageUrl.pathname)) continue;
+      selectedImageUrl = imageUrl.href;
       const image = frame.locator("img");
       const dimensions = await image.evaluate(async (element, source) => {
         element.src = source;
