@@ -66,7 +66,7 @@ function comparison(rows) {
     const before = publicHttps(row.imageUrl)?.href;
     const after = row.asset ? `${prefix}/images/${row.asset}` : before;
     const title = row.cleanTitle || row.title;
-    return `<article><h2><a href="/deal/${escape(encodeURIComponent(row.id))}">${escape(row.listingTitle || title)}</a></h2>
+    return `<article><h2><a href="/deal/${escape(encodeURIComponent(row.id))}">${escape(row.displayTitle || title)}</a></h2>
       <div class="pair">${card("Original", before, title)}${card(label, after, row.displayTitle || title)}</div></article>`;
   };
   return `<!doctype html><html lang="en"><meta charset="utf-8">
@@ -75,7 +75,8 @@ function comparison(rows) {
       *{box-sizing:border-box}body{margin:0;background:#f5f4f2;color:#1a1918;font:15px system-ui}
       main{max-width:1100px;margin:auto;padding:32px 16px 64px} h1{font-size:clamp(30px,5vw,52px);margin:12px 0}
       a{color:inherit} header{margin-bottom:30px} article{margin:18px 0;padding:16px;border-radius:20px;background:white}
-      h2{margin:0 0 12px;font-size:16px} .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      h2{margin:0 0 12px;font-size:16px} h2 a{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+      .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .card{overflow:hidden;background:#f6f6f5;border-radius:12px;min-width:0}
       .label{padding:9px 12px;color:#524e4a;font-size:13px} .media{display:grid;place-items:center;height:clamp(130px,33vw,320px);background:#ecebe9}
       img{max-height:100%;max-width:100%;height:100%;width:100%;object-fit:contain;min-height:0}.media:has(img) span{display:none}
