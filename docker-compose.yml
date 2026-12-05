@@ -24,7 +24,6 @@ x-backend-environment: &backend-environment
   POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
   POSTHOG_HOST: ${POSTHOG_HOST:-https://us.i.posthog.com}
   APP_ENV: ${APP_ENV:-production}
-  MERCHANT_IMAGE_HOSTS: ${MERCHANT_IMAGE_HOSTS:-}
 
 services:
   # Redis for Job Queues
@@ -115,7 +114,6 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       NODE_ENV: production
-      MERCHANT_IMAGE_HOSTS: ${MERCHANT_IMAGE_HOSTS:-}
     restart: unless-stopped
     init: true
     shm_size: 192m
