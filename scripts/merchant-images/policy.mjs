@@ -74,6 +74,15 @@ export function classifyDestination(value) {
   return { store, id, url };
 }
 
+export function classifyDealDestination(deal) {
+  const target = classifyDestination(deal.productUrl);
+  const title = deal.title.trim();
+  if (target.store && (/^all deals\b/i.test(title) || /\bmegathread\b/i.test(title))) {
+    return { reason: "deal-roundup" };
+  }
+  return target;
+}
+
 function words(value) {
   return (value || "").normalize("NFKD").toLowerCase().match(/[a-z0-9]+/g) ?? [];
 }

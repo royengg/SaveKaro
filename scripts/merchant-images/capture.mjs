@@ -3,7 +3,7 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
-import { classifyDestination, displayTitle, publicHttps } from "./policy.mjs";
+import { classifyDealDestination, classifyDestination, displayTitle, publicHttps } from "./policy.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -207,7 +207,7 @@ try {
       id: deal.id, title: deal.title, cleanTitle: deal.cleanTitle ?? null, imageUrl: deal.imageUrl ?? null,
       productUrl: deal.productUrl, region: deal.region, category: deal.category?.name ?? null, dealPrice: deal.dealPrice, currency: deal.currency,
     };
-    const target = classifyDestination(deal.productUrl);
+    const target = classifyDealDestination(deal);
     let capture = { reason: target.reason };
     let attempted = false;
     if (target.store) {
