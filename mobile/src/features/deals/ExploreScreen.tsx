@@ -1,3 +1,4 @@
+import { useDealImage } from "../../hooks/useDealImage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useInfiniteQuery,
@@ -439,6 +440,7 @@ function FilterOption({
 }
 
 function ExploreDealCard({ deal, height }: { deal: Deal; height: number }) {
+  const { imageUrl, onImageError } = useDealImage(deal);
   const { user } = useAuth();
   const client = useQueryClient();
   const [saved, setSaved] = useState(!!deal.userSaved);
@@ -497,9 +499,10 @@ function ExploreDealCard({ deal, height }: { deal: Deal; height: number }) {
   }
   return (
     <View style={{ height, backgroundColor: "black" }}>
-      {deal.imageUrl ? (
+      {imageUrl ? (
         <Image
-          source={{ uri: deal.imageUrl }}
+          source={{ uri: imageUrl }}
+          onError={onImageError}
           style={{ position: "absolute", width: "100%", height: "100%" }}
           resizeMode="cover"
         />

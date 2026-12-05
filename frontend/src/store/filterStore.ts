@@ -27,6 +27,7 @@ export interface Deal {
   productUrl: string;
   affiliateUrl?: string | null;
   imageUrl: string | null;
+  originalImageUrl?: string | null;
   store: string | null;
   source: "REDDIT" | "USER_SUBMITTED";
   redditScore: number;

@@ -1,3 +1,4 @@
+import { useDealImage } from "../hooks/useDealImage";
 import { useEffect, useState } from "react";
 import type { Deal } from "@savekaro/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -53,12 +54,13 @@ export function timeAgo(value: string) {
 export default function DealCard({ deal }: { deal: Deal }) {
   const [imageWidth, setImageWidth] = useState(156);
   const [imageRatio, setImageRatio] = useState<number | null>(null);
+  const { imageUrl, onImageError } = useDealImage(deal);
   useEffect(() => {
     let active = true;
     setImageRatio(null);
-    if (deal.imageUrl)
+    if (imageUrl)
       Image.getSize(
-        deal.imageUrl,
+        imageUrl,
         (width, height) => {
           if (active && width > 0 && height > 0) setImageRatio(width / height);
         },
@@ -67,7 +69,7 @@ export default function DealCard({ deal }: { deal: Deal }) {
     return () => {
       active = false;
     };
-  }, [deal.imageUrl]);
+  }, [imageUrl]);
   const { user } = useAuth();
   const cart = useCart();
   const client = useQueryClient();
@@ -150,9 +152,10 @@ export default function DealCard({ deal }: { deal: Deal }) {
           style={styles.imageFrame}
           onLayout={(event) => setImageWidth(event.nativeEvent.layout.width)}
         >
-          {deal.imageUrl ? (
+          {imageUrl ? (
             <Image
-              source={{ uri: deal.imageUrl }}
+              source={{ uri: imageUrl }}
+              onError={onImageError}
               style={[
                 styles.image,
                 {

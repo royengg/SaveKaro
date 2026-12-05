@@ -1,3 +1,4 @@
+import { useDealImage } from "@/hooks/useDealImage";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -66,6 +67,7 @@ function DealCard({
   onVote: () => void;
   onVisitStore: () => void;
 }) {
+  const { imageUrl, onImageError } = useDealImage(deal);
   const displayTitle = deal.cleanTitle || deal.title;
   const categoryLabel = deal.category?.name?.trim() || "Other";
   const normalizedStoreLabel = deal.store?.trim() || "";
@@ -81,9 +83,10 @@ function DealCard({
     <div className="absolute inset-0 bg-black">
       {/* Background Image */}
       <div className="absolute inset-0">
-        {deal.imageUrl ? (
+        {imageUrl ? (
           <img
-            src={deal.imageUrl}
+            src={imageUrl}
+            onError={onImageError}
             alt={deal.title}
             className="w-full h-full object-cover"
             loading="eager"
