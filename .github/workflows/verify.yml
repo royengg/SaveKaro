@@ -22,9 +22,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://test:test@127.0.0.1:1/test
       - run: bun run check:api
+      - run: bun run check:mobile
       - run: bun run test:transitions
       - run: bun run build:web
-      - run: node scripts/check-public-documents.mjs
+      - run: bun run check:public
   development-merge:
     if: github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.base.ref == 'development'
     runs-on: ubuntu-latest

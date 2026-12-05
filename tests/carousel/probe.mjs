@@ -69,15 +69,23 @@ try {
     return value.result.value;
   };
   const script = `
-    const set = window.setInterval.bind(window), clear = window.clearInterval.bind(window);
+    const setInterval = window.setInterval.bind(window), clearInterval = window.clearInterval.bind(window);
+    const setTimeout = window.setTimeout.bind(window), clearTimeout = window.clearTimeout.bind(window);
     const timers = new Map();
     window.setInterval = (callback, ms, ...args) => {
-      if (ms !== 4500) return set(callback, ms, ...args);
-      const id = set(() => {}, ms);
+      if (ms !== 4500) return setInterval(callback, ms, ...args);
+      const id = setInterval(() => {}, ms);
       timers.set(id, () => callback(...args));
       return id;
     };
-    window.clearInterval = id => { timers.delete(id); clear(id); };
+    window.setTimeout = (callback, ms, ...args) => {
+      if (ms !== 4500) return setTimeout(callback, ms, ...args);
+      const id = setTimeout(() => {}, ms);
+      timers.set(id, () => { window.clearTimeout(id); callback(...args); });
+      return id;
+    };
+    window.clearInterval = id => { timers.delete(id); clearInterval(id); };
+    window.clearTimeout = id => { timers.delete(id); clearTimeout(id); };
     window.fireRotation = () => { const fn = [...timers.values()][0]; if (fn) fn(); return Boolean(fn); };
     let visible = true;
     Object.defineProperty(document, "visibilityState", { get: () => visible ? "visible" : "hidden" });
@@ -120,9 +128,9 @@ try {
   }
   await score("w2", async () => {
     await reset();
-    assert(await js(`[...document.querySelectorAll("#populated .deal-carousel-slide")].every(el =>
+    assert.equal(await js(`[...document.querySelectorAll("#populated .deal-carousel-slide")].every(el =>
       el.inert === (el.dataset.clone === "true" || el.dataset.slideIndex !== "0") &&
-      el.getAttribute("aria-hidden") === String(el.inert))`));
+      (el.getAttribute("aria-hidden") === "true") === el.inert)`), true, "Clone and inactive slide accessibility");
   });
   await score("w3", async () => {
     await reset();
@@ -197,6 +205,10 @@ try {
   }
   await writeFile(join(output, "browser-points.json"), JSON.stringify(scores, null, 2) + "\n");
   console.log(JSON.stringify(scores));
+  if (process.argv.includes("--assert")) {
+    const failed = Object.entries(scores).filter(([, outcome]) => !outcome.passed);
+    assert.equal(failed.length, 0, JSON.stringify(failed));
+  }
 } finally {
   socket?.close();
   const stopped = new Promise(done => chrome.once("close", done));
