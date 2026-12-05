@@ -1,0 +1,32 @@
+{
+  "engine": "Google Gemini (consumer web, Auto, signed out)",
+  "firstPass": {
+    "discovery": 24,
+    "branded": 5,
+    "savekaroMentioned": 0,
+    "savekaroRecommended": 0,
+    "ownSiteLinksCaptured": 0
+  },
+  "repeat": {
+    "promptIds": [
+      "p11",
+      "p12",
+      "p13",
+      "p14",
+      "p15",
+      "p16",
+      "p17",
+      "p18",
+      "p19",
+      "p20"
+    ],
+    "samplesPerPrompt": 3,
+    "responses": 30,
+    "savekaroMentioned": 0,
+    "savekaroRecommended": 0,
+    "ownSiteLinksCaptured": 0
+  },
+  "totalResponsesScoredOrFactChecked": 49,
+  "observedAtUtc": "2026-12-01",
+  "sourceCapture": "Rendered text and exposed hyperlinks. Some citation chips retained publisher labels without their target URLs."
+}

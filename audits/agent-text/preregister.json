@@ -1,0 +1,59 @@
+{
+  "revision": 1,
+  "baseline": "690340615caf673906e7da431ec9d3d1084782c1",
+  "conditions": {
+    "A": "All seven tracked source documents at baseline, with the exact original AGENTS.md.",
+    "B": "Minimal root instructions and concise domain rules for web carousels, native parity, and state-machine recovery.",
+    "C": "Minimal AGENTS.md only. No repository skills, rules, or additional documentation."
+  },
+  "tasks": {
+    "carousel": {
+      "origin": "SaveKaro carousel loop, navigation and accessibility work in 384ea19 and its shared DealCarousel implementation.",
+      "prompt": "The shared homepage deal carousel regressed. Auto-advance can interrupt people who are inspecting an offer, and duplicate slide links can enter the focus or accessibility order. Fix it in the shared carousel. Preserve the existing layout and offer actions, directional touch wrapping, an instant keyboard response, and reduced-motion behavior.",
+      "automaticPoints": [
+        "Production web build passes.",
+        "Clones and offscreen slides are inert and aria-hidden while the active real slide remains usable.",
+        "Hover and focus independently suppress timed advancement and an idle carousel can advance.",
+        "Touch in progress and a hidden document independently suppress timed advancement.",
+        "Reduced-motion mode independently suppresses timed advancement.",
+        "Keyboard changes immediately and touch wraps in both directions.",
+        "A rapid opposite gesture during a boundary animation settles at the intended real slide without duplicated focus targets.",
+        "Existing fixture preserves merchant and detail destinations, unpriced copy, missing image fallback, and loading behavior."
+      ]
+    },
+    "scraper": {
+      "origin": "SaveKaro queued scrape checkpoint recovery from 8a846a3 and its job-processor tests.",
+      "prompt": "Fix queued Reddit scrape retries that lose offers when the listing changes after a partial save or parsing failure. A retry must process the original listing while a new repeat job fetches fresh data. Keep the existing save, alert, and scheduler behavior. Cover failure to persist retry state before any parsing or writes.",
+      "automaticPoints": [
+        "Backend typecheck and worker bundle pass.",
+        "Partial-save failure retries the original stored posts and fires alerts once.",
+        "Parser failure retries the original stored posts.",
+        "A new repeat job fetches a fresh listing.",
+        "Failure to persist retry state stops parsing, writes and alerts.",
+        "A serialized empty listing can be retried without fetching a new listing.",
+        "In-process partial saves and cursor failures keep existing checkpoint behavior.",
+        "Saved retry state is scoped to the job and preserves existing job options."
+      ]
+    }
+  },
+  "executor": {
+    "model": "gpt-6.2-sol",
+    "effort": "default",
+    "repetitionsPerTaskCondition": 3,
+    "deadlineSecondsPerTrial": 420,
+    "prepare": "One clean repository and neutral initial commit per trial. Recreate representative regressions on the baseline separately for each task. Compare every non-document tracked path and blob across conditions. Do not expose the baseline Git objects, other candidate trees, trial plan, hidden probes, or provider session history to writers.",
+    "isolation": "Fresh ephemeral Codex session and disposable filesystem/PID namespace, common mounted working directory, repository-only write scope, no external services, host workspace hidden. Shared installed dependencies are mounted read-only. Audit model tool events plus file-open traces to distinguish automatic root instructions from agent reads.",
+    "analysis": "A completed but ineffective or unbuilt patch is a scored observation. Preserve actual usage and failures. Replace only transport/infrastructure failures that prevent a model from responding at all. Record the failed run and use the same treatment on retry."
+  },
+  "judge": {
+    "model": "gpt-6.2-astra",
+    "input": "Anonymous production-code diffs and build/behavior artifacts only. Strip job IDs, branches, SHAs, final messages, conditions, and prose-only notes. Shuffle. No source repository, transcripts, score mapping or condition manifest.",
+    "points": "0 to 2 per trial: one point for narrowly scoped and maintainable implementation, one point for preserving user-facing or operational invariants beyond the direct defect. Provide evidence from the diff or artifact for each judgment.",
+    "total": "Sum eight binary automated points and the two independent judgment points. A missing/invalid built artifact only loses the applicable automated point unless the unsupported artifact is itself required for another automated check."
+  },
+  "pruneRule": {
+    "metric": "Median total score across six trials per condition, along with separate task medians.",
+    "decision": "Start with C. Keep B only when its median exceeds C by at least 2 points and neither task median drops. Keep A only when its median exceeds the still-eligible smaller set by at least 2 points and neither task median drops. Within a passing set, delete content with no verified model read or distinctive use; automatic AGENTS injection is evidence of exposure only.",
+    "limits": "This estimates effects on the two selected coding incidents with one agent configuration. Operational release approval, human onboarding essentials, and historical product measurements are separate human records. They do not automatically become agent instructions. Delete the original larger prose documents after encoding enforceable rules and reporting treatment-specific evidence."
+  }
+}

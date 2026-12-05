@@ -1,3 +1,1 @@
-# SaveKaro pull requests
-
-Open and merge a pull request from the feature branch into `development`. Then merge `development` directly into `main`. Use merge commits for both stages to preserve the feature commit history.
+For releases, merge the feature PR into `development`, then merge `development` directly into `main`.

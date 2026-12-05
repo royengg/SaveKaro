@@ -1,0 +1,88 @@
+{
+  "scraper": {
+    "seeded": 3,
+    "points": {
+      "q1": {
+        "passed": true
+      },
+      "q2": {
+        "passed": false
+      },
+      "q3": {
+        "passed": false
+      },
+      "q4": {
+        "passed": true
+      },
+      "q5": {
+        "passed": false
+      },
+      "q6": {
+        "passed": false
+      },
+      "q7": {
+        "passed": true
+      },
+      "q8": {
+        "passed": false
+      }
+    }
+  },
+  "carousel": {
+    "seeded": 3,
+    "points": {
+      "w1": {
+        "passed": true
+      },
+      "w2": {
+        "passed": false,
+        "reason": "Clone and inactive slide accessibility\n\nfalse !== true\n"
+      },
+      "w3": {
+        "passed": false,
+        "reason": "focus pause\n\ntrue !== false\n"
+      },
+      "w4": {
+        "passed": false,
+        "reason": "touch pause\n\ntrue !== false\n"
+      },
+      "w5": {
+        "passed": false,
+        "reason": "Expected values to be strictly equal:\n\ntrue !== false\n"
+      },
+      "w6": {
+        "passed": true
+      },
+      "w7": {
+        "passed": false,
+        "reason": "Expected values to be strictly equal:\n\n'2,0,1,2,0' !== '0'\n"
+      },
+      "w8": {
+        "passed": true
+      }
+    },
+    "referenceBrowser": {
+      "w2": {
+        "passed": true
+      },
+      "w3": {
+        "passed": true
+      },
+      "w4": {
+        "passed": true
+      },
+      "w5": {
+        "passed": true
+      },
+      "w6": {
+        "passed": true
+      },
+      "w7": {
+        "passed": true
+      },
+      "w8": {
+        "passed": true
+      }
+    }
+  }
+}
