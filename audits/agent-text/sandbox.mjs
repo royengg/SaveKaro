@@ -7,7 +7,8 @@ export const trialMounts = (root, dir, authDir) => [
   "--tmpfs", "/tmp", "--tmpfs", join(runtime, "tmp"),
   "--tmpfs", "/home/paseo-agent/workspace", "--tmpfs", "/home/paseo-agent/projects",
   "--tmpfs", "/home/paseo-agent/.agents", "--bind", dir, root,
-  ...(authDir ? ["--tmpfs", authDir, "--ro-bind", join(authDir, "auth.json"), join(authDir, "auth.json")] : []),
+  ...(process.env.CODEX_HOME ? ["--tmpfs", process.env.CODEX_HOME] : []),
+  ...(authDir ? ["--ro-bind", join(authDir, "auth.json"), join(authDir, "auth.json")] : []),
   ...["node_modules", "backend/node_modules", "frontend/node_modules", "mobile/node_modules",
     "packages/api-client/node_modules", "packages/contracts/node_modules", ".preview/toolchain/node_modules"]
     .filter(path => existsSync(join(root, path))).flatMap(path => ["--ro-bind", join(root, path), join(root, path)]),

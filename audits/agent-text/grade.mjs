@@ -25,16 +25,19 @@ const ship = run => Object.fromEntries((run.stdout + run.stderr).split("\n")
     const [, status, name] = line.match(/^\((pass|fail)\) (.*?)(?: \[[\d.]+ms\])?$/);
     return [name, status === "pass"];
   }));
-const archive = (path, env) => spawnSync("bwrap", [
-  "--unshare-net", ...trialMounts(root, path),
-  "--ro-bind", join(root, "scripts"), "/probe-kit/scripts",
-  "--ro-bind", join(root, "tests/carousel"), "/probe-kit/tests/carousel",
-  "/bin/bash", "-c", env.command,
-], { encoding: "utf8", env: env.variables || {}, timeout: 90_000, maxBuffer: 4_000_000 });
+function archive(path, { command, variables }) {
+  const kit = join(root, ".preview/probe-kit");
+  const result = spawnSync("bwrap", [
+    "--unshare-net", ...trialMounts(root, path),
+    "--ro-bind", join(root, "scripts"), join(kit, "scripts"),
+    "--ro-bind", join(root, "tests/carousel"), join(kit, "tests/carousel"),
+    "/bin/bash", "-c", command,
+  ], { encoding: "utf8", env: variables, timeout: 90_000, maxBuffer: 4_000_000 });
+  assert(!result.error && !/^(bwrap|spawn):/m.test(result.stderr || ""), result.error?.message ?? result.stderr);
+  return result;
+}
 const shellVars = {
-  ...env,
   DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test",
-  NODE_ENV: "test",
   REDIS_URL: "redis://127.0.0.1:1",
   POSTHOG_ENABLED: "false",
 };
@@ -61,7 +64,7 @@ for (const run of articles) {
     writeFileSync(join(folder, "build.log"), (build.stdout || "") + (build.stderr || ""));
     const suite = archive(candidate, {
       command: "cd backend && bun --no-env-file test --preload ../tests/state-machines/no-network.ts ./src/services/.sealed-recovery.test.ts",
-      variables: shellVars,
+      variables: { ...shellVars, NODE_ENV: "test" },
     });
     writeFileSync(join(folder, "probe.log"), (suite.stdout || "") + (suite.stderr || ""));
     const results = ship({ stdout: suite.stdout || "", stderr: suite.stderr || "" });
@@ -87,7 +90,7 @@ for (const run of articles) {
     points = { w1: bit(build.status === 0) };
     writeFileSync(join(folder, "build.log"), (build.stdout || "") + (build.stderr || ""));
     const fixture = archive(candidate, {
-      command: 'node /probe-kit/scripts/build-carousel-probe.mjs "$PWD" "$PWD/.preview/sealed-carousel"',
+      command: 'node .preview/probe-kit/scripts/build-carousel-probe.mjs "$PWD" "$PWD/.preview/sealed-carousel"',
       variables: shellVars,
     });
     writeFileSync(join(folder, "fixture.log"), (fixture.stdout || "") + (fixture.stderr || ""));
