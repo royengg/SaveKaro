@@ -31,9 +31,9 @@ function archive(path, { command, variables }) {
     "--unshare-net", ...trialMounts(root, path),
     "--ro-bind", join(root, "scripts"), join(kit, "scripts"),
     "--ro-bind", join(root, "tests/carousel"), join(kit, "tests/carousel"),
-    "/bin/bash", "-c", command,
+    "/bin/bash", "-c", 'export PATH="$PWD/.preview/toolchain/node_modules/.bin:$PATH"\n' + command,
   ], { encoding: "utf8", env: variables, timeout: 90_000, maxBuffer: 4_000_000 });
-  assert(!result.error && !/^(bwrap|spawn):/m.test(result.stderr || ""), result.error?.message ?? result.stderr);
+  assert(!result.error && !/^(bwrap|spawn):|: bun: command not found/m.test(result.stderr || ""), result.error?.message ?? result.stderr);
   return result;
 }
 const shellVars = {
