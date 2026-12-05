@@ -1,6 +1,7 @@
 import { preferModernImageUrl } from "../../lib/image";
-import { isMerchantImageHostEnabled } from "./config";
-import { classifyDealDestination, displayTitle, publicHttps } from "./policy.mjs";
+import { classifyAutomaticImageDestination } from "./destination";
+import { publicWebsiteUrl } from "./public-https";
+import { displayTitle } from "./policy.mjs";
 
 export const merchantImageSelect = {
   productUrl: true,
@@ -33,10 +34,9 @@ export function getMerchantImageOverride(deal: DealImageFields, image?: ImageRec
     return {};
   }
 
-  const target = classifyDealDestination(deal);
-  const url = publicHttps(image.imageUrl);
-  if (!target.store || !isMerchantImageHostEnabled(target.store.host) || !url ||
-      (url.hostname !== target.store.host && !target.store.media.includes(url.hostname))) {
+  const target = classifyAutomaticImageDestination(deal);
+  const url = publicWebsiteUrl(image.imageUrl);
+  if (target.kind === "skip" || !url) {
     return {};
   }
 

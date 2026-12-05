@@ -2,7 +2,7 @@ import { chromium, type Browser } from "playwright-core";
 import logger from "./lib/logger";
 import prisma from "./lib/prisma";
 import { discoverMerchantImage } from "./services/merchant-images/browser.mjs";
-import { hasMerchantImageHosts } from "./services/merchant-images/config";
+import { discoverStructuredImage } from "./services/merchant-images/structured-image";
 import { createMerchantImageProcessor } from "./services/merchant-images/jobs";
 
 const IDLE_POLL_MS = 4000;
@@ -31,12 +31,13 @@ async function getBrowser(): Promise<Browser> {
 
 async function main() {
   await prisma.$connect();
-  if (!hasMerchantImageHosts()) {
-    logger.info("Merchant image worker will check eligibility with no retailer galleries enabled");
-  }
 
   const processNext = createMerchantImageProcessor(async (target, deal) => {
-    return discoverMerchantImage(await getBrowser(), target, deal);
+    if (target.kind === "metadata") return discoverStructuredImage(target.url, deal.imageUrl);
+    const gallery = await discoverMerchantImage(await getBrowser(), target.target, deal);
+    if (gallery.blocked || gallery.sourceImage) return gallery;
+    const metadata = await discoverStructuredImage(target.target.url, deal.imageUrl);
+    return metadata.sourceImage || metadata.blocked || metadata.retryable ? metadata : gallery;
   });
 
   while (!stopping) {

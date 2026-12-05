@@ -1,7 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../../lib/prisma";
-import { classifyDealDestination, type MerchantDestination } from "./policy.mjs";
-import { isMerchantImageHostEnabled } from "./config";
+import { classifyAutomaticImageDestination, type AutomaticImageDestination } from "./destination";
 import type { MerchantImageDiscovery } from "./browser.mjs";
 
 const MAX_ATTEMPTS = 3;
@@ -20,7 +19,7 @@ const dealSelect = {
 } as const;
 
 type DealSnapshot = Prisma.DealGetPayload<{ select: typeof dealSelect }>;
-type Discovery = (target: MerchantDestination, deal: DealSnapshot) => Promise<MerchantImageDiscovery>;
+type Discovery = (target: AutomaticImageDestination, deal: DealSnapshot) => Promise<MerchantImageDiscovery>;
 
 export function createMerchantImageProcessor(discover: Discovery) {
   const blockedUntil = new Map<string, number>();
@@ -54,18 +53,16 @@ export function createMerchantImageProcessor(discover: Discovery) {
       originalImage: deal.imageUrl,
     };
     let result: MerchantImageDiscovery;
-    const target = classifyDealDestination(deal);
+    const target = classifyAutomaticImageDestination(deal);
 
     if (!deal.isActive || (deal.expiresAt && deal.expiresAt <= now)) {
       result = { reason: "inactive-deal" };
-    } else if (!target.store) {
+    } else if (target.kind === "skip") {
       result = { reason: target.reason };
-    } else if (!isMerchantImageHostEnabled(target.store.host)) {
-      result = { reason: "merchant-disabled" };
     } else if (attempts > MAX_ATTEMPTS) {
       result = { reason: "attempts-exhausted" };
     } else {
-      const pause = blockedUntil.get(target.store.host);
+      const pause = blockedUntil.get(target.host);
       if (pause && pause > now.getTime()) {
         await prisma.dealMerchantImage.updateMany({
           where: lease,
@@ -77,10 +74,10 @@ export function createMerchantImageProcessor(discover: Discovery) {
       try {
         result = await discover(target, deal);
       } catch {
-        result = { reason: "browser-unavailable", retryable: true };
+        result = { reason: "merchant-fetch-unavailable", retryable: true };
       }
       if (result.blocked) {
-        blockedUntil.set(target.store.host, Date.now() + BLOCKED_PAUSE_MS);
+        blockedUntil.set(target.host, Date.now() + BLOCKED_PAUSE_MS);
       }
     }
 

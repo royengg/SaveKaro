@@ -17,9 +17,9 @@ The preview applies captures only when the deal still has the same root link, ti
 
 ## Automatic checks in deployment
 
-The scraper creates one image job in the same database write as each new deal. The Compose `merchant-image-worker` polls for jobs and publishes a verified catalog image URL through the existing deal API. The image check runs separately from ingestion. Reddit links, roundups, unavailable listings, and unsupported stores keep their original presentation.
+The scraper creates one image job in the same database write as each new deal. The Compose `merchant-image-worker` polls for jobs and publishes a verified catalog image URL through the existing deal API. The image check runs separately from ingestion. Reddit links, roundups, and listings without a verified product image keep their original presentation.
 
-Set `MERCHANT_IMAGE_HOSTS` in the deployment environment to the comma-separated merchant product-page hostnames whose image URLs you have permission to display. Supported hostnames are `www.amazon.in`, `www.myntra.com`, `www.nykaa.com`, `www.hp.com`, `store.creality.com`, and `www.costco.ca`. An empty value lets the worker classify new deals without opening retailer pages. Apply the database migrations through the normal backend startup, then run the Compose stack so the worker and API share the same host settings.
+Run the Compose stack after the normal backend migrations. The worker needs no retailer setting. It reads product galleries on stores with dedicated adapters and checks a linked page’s Product metadata for other retailers. It uses a merchant-hosted image URL when it can verify one. Unconfirmed pages and blocked requests fall back to the original deal.
 
 Production displays verified merchant URLs. The manual experiment saves screenshots locally for comparison. Successful production image URLs are refreshed about once a day while the deal is active. The app can use the original image if a selected merchant photo stops loading. Existing rows receive checks when a scrape changes the title, root product link, or a previously missing original image.
 

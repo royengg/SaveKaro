@@ -1,12 +1,15 @@
 const stores = [
-  {
-    name: "Amazon India",
-    host: "www.amazon.in",
+  ...[
+    ["in", "India"], ["ca", "Canada"], ["com", "US"],
+    ["co.uk", "UK"], ["de", "Germany"], ["com.au", "Australia"],
+  ].map(([domain, region]) => ({
+    name: `Amazon ${region}`,
+    host: `www.amazon.${domain}`,
     path: /(?:^|\/)(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$)/i,
     title: "#productTitle",
     gallery: "#landingImage, #imgBlkFront",
-    media: ["m.media-amazon.com", "images-na.ssl-images-amazon.com"],
-  },
+    media: ["m.media-amazon.com", "images-na.ssl-images-amazon.com", "images-eu.ssl-images-amazon.com"],
+  })),
   {
     name: "Myntra",
     host: "www.myntra.com",
@@ -77,7 +80,8 @@ export function classifyDestination(value) {
 export function classifyDealDestination(deal) {
   const target = classifyDestination(deal.productUrl);
   const title = deal.title.trim();
-  if (target.store && (/^all deals\b/i.test(title) || /\bmegathread\b/i.test(title))) {
+  if ((target.store || target.reason === "unsupported-store" || target.reason === "not-a-product-page") &&
+      (/^all deals\b/i.test(title) || /\bmegathread\b/i.test(title))) {
     return { reason: "deal-roundup" };
   }
   return target;
