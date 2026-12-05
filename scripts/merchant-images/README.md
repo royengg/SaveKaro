@@ -1,6 +1,6 @@
 # Merchant deal image experiment
 
-This experiment uses the saved deal's destination and a signed-out Playwright browser to find the linked product gallery. It skips Reddit destinations, unsupported stores, and merchant pages without a verified product or usable gallery image. The approved image is captured on its own. A generic or unrelated display title takes the listing name. Capture failures retain the existing title and image.
+This experiment uses the saved deal's destination and a signed-out Playwright browser to find the linked product gallery. It skips Reddit destinations, unsupported stores, and merchant pages without a verified product or usable gallery image. The approved image is captured on its own. A working image from the same gallery is reused when the URLs match. A generic or unrelated display title takes the listing name. Capture failures retain the existing title and image.
 
 Run from the SaveKaro repository root with a local API connected to the desired database, a built frontend, and a local Chromium installation.
 

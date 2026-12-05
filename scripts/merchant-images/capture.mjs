@@ -161,6 +161,9 @@ async function saveCandidate(target, deal) {
       if (!dimensions || Math.min(dimensions.width, dimensions.height) < 240 ||
           Math.max(dimensions.width, dimensions.height) / Math.min(dimensions.width, dimensions.height) > 3) continue;
 
+      if (publicHttps(deal.imageUrl)?.href === imageUrl.href) {
+        return { listingTitle, sourceImage: imageUrl.href, dimensions, reason: "current-image-verified" };
+      }
       const screenshot = await image.screenshot({ omitBackground: true, timeout: 4500 });
       const name = `${createHash("sha256").update(screenshot).digest("hex").slice(0, 24)}.png`;
       await writeFile(join(output, "images", name), screenshot);
@@ -183,7 +186,7 @@ try {
     const target = classifyDestination(deal.productUrl);
     let capture = { reason: target.reason };
     if (target.store) {
-      const key = `${target.url.origin}${target.url.pathname}${target.url.search}`;
+      const key = JSON.stringify([target.url.origin, target.url.pathname, target.url.search, snapshot.imageUrl]);
       if (!results.has(key)) {
         const result = unavailable.has(target.store.host)
           ? { reason: "merchant-unavailable-in-batch" }

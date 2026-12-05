@@ -58,7 +58,8 @@ function comparison(rows) {
   const card = (label, image, title) => `<div class="card"><div class="label">${label}</div>
     <div class="media">${image ? `<img src="${escape(image)}" alt="" onerror="this.remove()"><span>Image unavailable</span>` : "<span>No deal image</span>"}</div>
     <p>${escape(title)}</p></div>`;
-  const orderedRows = [...rows.values()].sort((a, b) => Number(Boolean(b.asset)) - Number(Boolean(a.asset)));
+  const priority = (row) => row.asset ? 2 : Number(row.reason === "current-image-verified");
+  const orderedRows = [...rows.values()].sort((a, b) => priority(b) - priority(a));
   return `<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>Deal image comparison</title>
     <style>
@@ -76,8 +77,9 @@ function comparison(rows) {
       const before = publicHttps(row.imageUrl)?.href;
       const after = row.asset ? `${prefix}/images/${row.asset}` : before;
       const title = row.cleanTitle || row.title;
+      const label = row.asset ? "Merchant capture" : row.reason === "current-image-verified" ? "Verified original" : "Kept original";
       return `<article><h2><a href="/deal/${escape(encodeURIComponent(row.id))}">${escape(row.listingTitle || title)}</a></h2>
-        <div class="pair">${card("Original", before, title)}${card(row.asset ? "Merchant capture" : "Kept original", after, row.displayTitle || title)}</div></article>`;
+        <div class="pair">${card("Original", before, title)}${card(label, after, row.displayTitle || title)}</div></article>`;
     }).join("")}</main></html>`;
 }
 
