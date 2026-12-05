@@ -16,8 +16,6 @@ jobs:
           DESTINATION: ${{ github.event.pull_request.base.ref }}
         run: test "$DESTINATION" = development
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -36,6 +34,13 @@ jobs:
       - run: bun run test:carousel
         env:
           SAVEKARO_CHROME_BIN: google-chrome
+  merchant-image-runtime:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - name: Check whether the merchant image runtime changed
         id: merchant-image-runtime
         run: |

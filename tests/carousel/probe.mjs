@@ -38,11 +38,12 @@ let socket;
 const scores = {};
 try {
   let endpoint = null;
-  for (let attempt = 0; attempt < 300 && !endpoint; attempt++) {
+  const launchDeadline = Date.now() + 45_000;
+  while (!endpoint && Date.now() < launchDeadline) {
     if (launchError) throw launchError;
     if (chrome.exitCode !== null || chrome.signalCode) break;
     endpoint = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => null);
-    if (!endpoint) await delay(50);
+    if (!endpoint) await delay(100);
   }
   assert(endpoint, `Chromium did not start\n${browserLog.trim()}`);
   const tabs = await fetch("http://127.0.0.1:" + endpoint.split("\n")[0] + "/json/list").then(r => r.json());
