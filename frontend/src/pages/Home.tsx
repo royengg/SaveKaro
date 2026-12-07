@@ -426,7 +426,7 @@ export function Home() {
   const currentRegionMeta = getRegionMeta(region);
   const nextRegionMeta = getRegionMeta(getNextRegion(region));
   const activeSearchPrompt = SEARCH_PROMPTS[searchPromptIndex];
-  const shouldShowSearchDiya = region === "INDIA" && !searchValue.trim().length;
+  const shouldShowSearchReindeer = !searchValue.trim().length;
   const shouldShowMyntraCarousel = region === "INDIA";
   const shouldWaitForShowcaseBootstrap =
     isDefaultHomeQuery && isHomeBootstrapFetching;
@@ -520,7 +520,7 @@ export function Home() {
           onClearSearch={clearSearchInput}
           activeSearchPrompt={activeSearchPrompt}
           searchPromptIndex={searchPromptIndex}
-          shouldShowSearchDiya={shouldShowSearchDiya}
+          shouldShowSearchReindeer={shouldShowSearchReindeer}
           isVoiceSearchSupported={isVoiceSearchSupported}
           isVoiceListening={isVoiceListening}
           onToggleVoiceSearch={toggleVoiceListening}
