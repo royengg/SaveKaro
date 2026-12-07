@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import SaveKaroMark from "@/components/brand/SaveKaroMark";
 import DemoVideoDialog from "@/components/demo/DemoVideoDialog";
-import { SearchDiya } from "@/components/home/SearchDiya";
+import { SearchReindeer } from "@/components/home/SearchReindeer";
+import { SearchSnow } from "@/components/home/SearchSnow";
 import { SearchPromptOverlay } from "@/components/home/SearchPromptOverlay";
 import { DiscoveryStrip, type DiscoveryPresetKey } from "@/components/home/DiscoveryStrip";
 import { CategoryBar } from "@/components/home/CategoryBar";
@@ -75,7 +76,7 @@ interface HomeTopBarProps {
   onClearSearch: () => void;
   activeSearchPrompt: string;
   searchPromptIndex: number;
-  shouldShowSearchDiya: boolean;
+  shouldShowSearchReindeer: boolean;
 
   // Voice search
   isVoiceSearchSupported: boolean;
@@ -124,7 +125,7 @@ export function HomeTopBar({
   onClearSearch,
   activeSearchPrompt,
   searchPromptIndex,
-  shouldShowSearchDiya,
+  shouldShowSearchReindeer,
   isVoiceSearchSupported,
   isVoiceListening,
   onToggleVoiceSearch,
@@ -204,6 +205,7 @@ export function HomeTopBar({
               value={searchValue}
               onChange={(e) => onSearchInputChange(e.target.value)}
             />
+            <SearchSnow />
             <Search className="pointer-events-none absolute left-[1.375rem] top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
             {!searchValue.trim() ? (
               <SearchPromptOverlay
@@ -211,12 +213,12 @@ export function HomeTopBar({
                 promptKey={searchPromptIndex}
                 className={cn(
                   "left-14 right-14",
-                  shouldShowSearchDiya && isVoiceSearchSupported && "right-24",
+                  shouldShowSearchReindeer && isVoiceSearchSupported && "right-24",
                 )}
                 textClassName="text-[1.02rem]"
               />
             ) : null}
-            {shouldShowSearchDiya ? (
+            {shouldShowSearchReindeer ? (
               <span
                 aria-hidden="true"
                 className={cn(
@@ -224,7 +226,7 @@ export function HomeTopBar({
                   isVoiceSearchSupported ? "right-14" : "right-4",
                 )}
               >
-                <SearchDiya />
+                <SearchReindeer />
               </span>
             ) : null}
             {searchValue ? (
@@ -406,7 +408,8 @@ export function HomeTopBar({
               value={searchValue}
               onChange={(e) => onSearchInputChange(e.target.value)}
             />
-            {shouldShowSearchDiya && !isMobileCompact ? (
+            <SearchSnow />
+            {shouldShowSearchReindeer && !isMobileCompact ? (
               <span
                 aria-hidden="true"
                 className={cn(
@@ -414,7 +417,7 @@ export function HomeTopBar({
                   isVoiceSearchSupported ? "right-11" : "right-1",
                 )}
               >
-                <SearchDiya />
+                <SearchReindeer />
               </span>
             ) : null}
             <Search
@@ -435,7 +438,7 @@ export function HomeTopBar({
                       ? "left-11 right-[5.5rem]"
                       : "left-11 right-14"
                     : isVoiceSearchSupported
-                      ? shouldShowSearchDiya
+                      ? shouldShowSearchReindeer
                         ? "left-10 right-[5.5rem]"
                         : "left-10 right-12"
                       : "left-10 right-10",
