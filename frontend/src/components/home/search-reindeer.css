@@ -1,0 +1,84 @@
+.search-reindeer {
+  display: block;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.search-reindeer__glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reindeer-nose-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes reindeer-nose-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* Subtle snowfall drifting through the search bar. */
+.search-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  pointer-events: none;
+  --snow-color: rgb(148 163 184 / 0.55);
+}
+
+.dark .search-snow {
+  --snow-color: rgb(255 255 255 / 0.45);
+}
+
+.search-snow__flake {
+  position: absolute;
+  top: -6px;
+  border-radius: 9999px;
+  background: var(--snow-color);
+  animation: search-snow-fall linear infinite;
+  will-change: transform;
+}
+
+@keyframes search-snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  50% {
+    transform: translate3d(6px, 34px, 0);
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate3d(-2px, 70px, 0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-reindeer__glow {
+    animation: none;
+  }
+
+  .search-snow {
+    display: none;
+  }
+}
