@@ -8,6 +8,12 @@ const LEASE_MS = 120_000;
 const RETRY_MS = 120_000;
 const LINK_LIFETIME_MS = 23 * 60 * 60 * 1000;
 const BLOCKED_PAUSE_MS = 30 * 60 * 1000;
+const MAX_BLOCKED_PAUSE_MS = 12 * 60 * 60 * 1000;
+// Bot checks are usually temporary, so blocked pages get more, slower retries than other failures.
+const MAX_BLOCKED_ATTEMPTS = 6;
+const BLOCKED_OUTCOME = "merchant-blocked";
+// Space out page visits to one store so a burst of new deals does not trigger its bot checks.
+const STORE_VISIT_GAP_MS = 20_000;
 
 const dealSelect = {
   productUrl: true,
@@ -21,8 +27,13 @@ const dealSelect = {
 type DealSnapshot = Prisma.DealGetPayload<{ select: typeof dealSelect }>;
 type Discovery = (target: AutomaticImageDestination, deal: DealSnapshot) => Promise<MerchantImageDiscovery>;
 
-export function createMerchantImageProcessor(discover: Discovery) {
+export function blockedRetryDelay(attempts: number): number {
+  return Math.min(BLOCKED_PAUSE_MS * 2 ** Math.max(attempts - 1, 0), MAX_BLOCKED_PAUSE_MS);
+}
+
+export function createMerchantImageProcessor(discover: Discovery, { storeVisitGapMs = STORE_VISIT_GAP_MS } = {}) {
   const blockedUntil = new Map<string, number>();
+  const lastStoreVisit = new Map<string, number>();
 
   return async function processNextMerchantImage(): Promise<boolean> {
     const now = new Date();
@@ -59,18 +70,22 @@ export function createMerchantImageProcessor(discover: Discovery) {
       result = { reason: "inactive-deal" };
     } else if (target.kind === "skip") {
       result = { reason: target.reason };
-    } else if (attempts > MAX_ATTEMPTS) {
+    } else if (attempts > (pending.outcome === BLOCKED_OUTCOME ? MAX_BLOCKED_ATTEMPTS : MAX_ATTEMPTS)) {
       result = { reason: "attempts-exhausted" };
     } else {
-      const pause = blockedUntil.get(target.host);
-      if (pause && pause > now.getTime()) {
+      const pause = blockedUntil.get(target.host) ?? 0;
+      const nextVisit = (lastStoreVisit.get(target.host) ?? 0) + storeVisitGapMs;
+      const resumeAt = Math.max(pause, nextVisit);
+      if (resumeAt > now.getTime()) {
+        // Wait for the store without spending an attempt.
         await prisma.dealMerchantImage.updateMany({
           where: lease,
-          data: { nextAttemptAt: new Date(pause), attempts: pending.attempts },
+          data: { nextAttemptAt: new Date(resumeAt), attempts: pending.attempts },
         });
         return true;
       }
 
+      lastStoreVisit.set(target.host, now.getTime());
       try {
         result = await discover(target, deal);
       } catch {
@@ -79,6 +94,15 @@ export function createMerchantImageProcessor(discover: Discovery) {
       if (result.blocked) {
         blockedUntil.set(target.host, Date.now() + BLOCKED_PAUSE_MS);
       }
+    }
+
+    if (result.blocked && target.kind !== "skip" && attempts < MAX_BLOCKED_ATTEMPTS) {
+      const retryAt = Math.max(blockedUntil.get(target.host) ?? 0, Date.now() + blockedRetryDelay(attempts));
+      await prisma.dealMerchantImage.updateMany({
+        where: lease,
+        data: { nextAttemptAt: new Date(retryAt), outcome: BLOCKED_OUTCOME },
+      });
+      return true;
     }
 
     const retry = result.retryable && attempts < MAX_ATTEMPTS;
