@@ -27,10 +27,18 @@ function matches(row: Row, where: Record<string, any>) {
 mock.module("../../lib/prisma", () => ({
   default: {
     dealMerchantImage: {
-      async findFirst({ where }: { where: { nextAttemptAt: { lte: Date } } }) {
-        const due = rows.filter((row) => row.nextAttemptAt && row.nextAttemptAt <= where.nextAttemptAt.lte);
-        due.sort((a, b) => Number(a.outcome !== null) - Number(b.outcome !== null) ||
-          a.nextAttemptAt!.getTime() - b.nextAttemptAt!.getTime());
+      async findFirst({ where }: { where: {
+        nextAttemptAt: { lte: Date };
+        outcome: null | string | { not: string };
+      } }) {
+        const due = rows.filter((row) => {
+          if (!row.nextAttemptAt || row.nextAttemptAt > where.nextAttemptAt.lte) return false;
+          if (where.outcome && typeof where.outcome === "object") {
+            return row.outcome !== null && row.outcome !== where.outcome.not;
+          }
+          return row.outcome === where.outcome;
+        });
+        due.sort((a, b) => a.nextAttemptAt!.getTime() - b.nextAttemptAt!.getTime());
         return due[0] ? structuredClone(due[0]) : null;
       },
       async updateMany({ where, data }: { where: Record<string, any>; data: Partial<Row> }) {
@@ -122,4 +130,32 @@ describe("merchant image jobs", () => {
     expect(blockedRetryDelay(3)).toBe(2 * 60 * 60 * 1000);
     expect(blockedRetryDelay(6)).toBe(12 * 60 * 60 * 1000);
   });
+});
+
+test("reserves turns for overdue retries and backfill even with continuous fresh work", async () => {
+  for (const outcome of ["backfill-pending", "merchant-blocked", null]) {
+    for (let i = 0; i < 8; i++) {
+      const row = amazonDeal(String(i));
+      row.deal.title = outcome ?? "fresh";
+      row.outcome = outcome;
+      rows.push(row);
+    }
+  }
+  const visited: string[] = [];
+  const process = createMerchantImageProcessor(async (_, deal) => {
+    visited.push(deal.title);
+    return { reason: "gallery-image-unavailable" };
+  }, { storeVisitGapMs: 0 });
+  for (let i = 0; i < 6; i++) await process();
+  expect(visited).toEqual(["fresh", "merchant-blocked", "fresh", "backfill-pending", "fresh", "merchant-blocked"]);
+});
+
+test("a blocked store delays a due retry without spending its attempt or losing its priority", async () => {
+  rows = [amazonDeal("1"), { ...amazonDeal("2"), outcome: "merchant-blocked", attempts: 3 }];
+  const process = createMerchantImageProcessor(async () => ({ reason: "merchant-maintenance", blocked: true }));
+  await process();
+  await process();
+  expect(rows[1].attempts).toBe(3);
+  expect(rows[1].outcome).toBe("merchant-blocked");
+  expect(rows[1].nextAttemptAt!.getTime()).toBeGreaterThan(Date.now() + 29 * 60 * 1000);
 });
