@@ -13,7 +13,7 @@ const stores = [
   {
     name: "Myntra",
     host: "www.myntra.com",
-    path: /\/(\d+)\/buy\/?$/i,
+    path: /\/(\d{6,12})(?:\/buy)?\/?$/i,
     title: ".pdp-name",
     gallery: ".image-grid-image",
     media: ["assets.myntassets.com", "constant.myntassets.com"],

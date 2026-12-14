@@ -159,3 +159,14 @@ test("a blocked store delays a due retry without spending its attempt or losing 
   expect(rows[1].outcome).toBe("merchant-blocked");
   expect(rows[1].nextAttemptAt!.getTime()).toBeGreaterThan(Date.now() + 29 * 60 * 1000);
 });
+
+test("a short-link job snapshots the original affiliate URL and preserves the Reddit image on failure", async () => {
+  const row = amazonDeal("1");
+  row.deal.productUrl = "https://myntr.it/example?affiliate=original";
+  rows = [row];
+  const process = createMerchantImageProcessor(async () => ({ reason: "invalid-product-page" }));
+  await process();
+  expect(row).toMatchObject({
+    productUrl: row.deal.productUrl, originalImage: row.deal.imageUrl, imageUrl: null, outcome: "invalid-product-page",
+  });
+});
