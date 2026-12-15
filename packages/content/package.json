@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./myntra-deals": "./src/myntra-deals.ts"
+    "./myntra-deals": "./src/myntra-deals.ts",
+    "./deal-seo": "./src/deal-seo.ts"
   }
 }

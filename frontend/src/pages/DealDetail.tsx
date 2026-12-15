@@ -29,6 +29,7 @@ import Header from "@/components/layout/Header";
 import AffiliateDisclosureNote from "@/components/legal/AffiliateDisclosureNote";
 import CommentsSection from "@/components/deals/CommentsSection";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import { dealMetaDescription, dealPageTitle, isDealIndexable } from "@savekaro/content/deal-seo";
 import { DealActionButtons } from "@/components/deals/DealActionButtons";
 import { DealDetailSidebar } from "@/components/deals/DealDetailSidebar";
 import { MobilePurchaseCta } from "@/components/deals/MobilePurchaseCta";
@@ -60,28 +61,18 @@ export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
   const { data: deal, isLoading, error } = useDeal(id || "");
   const { imageUrl, onImageError } = useDealImage(deal);
-  const metaTitle = deal?.cleanTitle || deal?.title || "Deal not found";
-  const detailMetaDescription = deal
-    ? [
-        `See ${deal.cleanTitle || deal.title} on SaveKaro.`,
-        deal.store ? `Store: ${deal.store}.` : null,
-        typeof deal.discountPercent === "number"
-          ? `${deal.discountPercent}% off.`
-          : null,
-        deal.dealPrice ? `Listed price: ${deal.currency} ${deal.dealPrice}.` : null,
-      ]
-        .filter(Boolean)
-        .join(" ")
-    : "This deal may have been removed or the link is incorrect.";
+  // Shared with the server-rendered document so both agree on metadata and indexing.
+  const seoDeal = deal ?? null;
   usePageMeta({
-    title: metaTitle,
-    description: detailMetaDescription,
+    title: seoDeal ? dealPageTitle(seoDeal) : "Deal not found",
+    description: seoDeal
+      ? dealMetaDescription(seoDeal)
+      : "This deal may have been removed or the link is incorrect.",
     canonicalPath: id ? `/deal/${encodeURIComponent(id)}` : "/deal",
     type: "article",
     image: deal?.imageUrl,
     enabled: !isLoading,
-    indexable: Boolean(deal?.isActive && deal.status === "ACTIVE" &&
-      (!deal.expiresAt || Date.parse(deal.expiresAt) > Date.now())),
+    indexable: seoDeal ? isDealIndexable(seoDeal) : false,
   });
   const { ref: secondaryContentRef, inView: shouldLoadSecondaryContent } =
     useInView({
