@@ -36,24 +36,21 @@ import { resolveAmazonProductUrl } from "../services/amazon-url-service";
 import { setNoStoreHeaders, setPublicCacheHeaders } from "../lib/http-cache";
 import { getCanonicalStoreKey } from "../lib/store-key";
 import logger from "../lib/logger";
+import { loadHomeBootstrap } from "../services/home-bootstrap";
 import {
   captureServerEvent,
   getDealAnalyticsProperties,
 } from "../lib/posthog";
 import {
   buildDealCacheKey,
-  buildHomeBootstrapCacheKey,
   buildDealsWhere,
   buildDealsOrderBy,
   getDealListSelect,
   toClientDeal,
-  serializeDealsForClient,
   createDealsListResponse,
-  buildStoreShowcaseWhere,
 } from "../services/deal-query";
 
 const deals = new Hono();
-const HOME_STORE_SHOWCASE_LIMIT = 18;
 const DEAL_DETAIL_CACHE_TTL_SECONDS = 60;
 const PRICE_HISTORY_CACHE_TTL_SECONDS = 120;
 const DEAL_SEARCH_CACHE_TTL_SECONDS = 30;
@@ -291,8 +288,7 @@ deals.get("/", validate(dealQuerySchema, "query"), async (c) => {
 
 deals.get("/home", validate(homeDealQuerySchema, "query"), async (c) => {
   const query = getValidated<HomeDealQueryInput>(c);
-  const { limit, region, search, sortBy } = query;
-  const cacheKey = buildHomeBootstrapCacheKey(query);
+  const { search } = query;
 
   if (search) {
     setNoStoreHeaders(c);
@@ -305,46 +301,7 @@ deals.get("/home", validate(homeDealQuerySchema, "query"), async (c) => {
     });
   }
 
-  const where = buildDealsWhere(query);
-  const orderBy = buildDealsOrderBy(sortBy);
-
-  const loadHome = async () => {
-    const [feedRows, amazonRows, myntraRows] = await Promise.all([
-      prisma.deal.findMany({
-        where,
-        orderBy,
-        skip: 0,
-        take: limit + 1,
-        select: getDealListSelect(false),
-      }),
-      prisma.deal.findMany({
-        where: buildStoreShowcaseWhere("amazon", region),
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: HOME_STORE_SHOWCASE_LIMIT,
-        select: getDealListSelect(false),
-      }),
-      region === "INDIA"
-        ? prisma.deal.findMany({
-            where: buildStoreShowcaseWhere("myntra", region),
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            take: HOME_STORE_SHOWCASE_LIMIT,
-            select: getDealListSelect(false),
-          })
-        : Promise.resolve([]),
-    ]);
-
-    return {
-      success: true,
-      data: {
-        feed: createDealsListResponse(feedRows, 1, limit),
-        amazonDeals: serializeDealsForClient(amazonRows),
-        myntraDeals: serializeDealsForClient(myntraRows),
-      },
-    };
-  };
-  const response = search
-    ? await loadHome()
-    : await cacheGetOrSet(cacheKey, CACHE_TTL.DEALS_LIST, loadHome);
+  const response = await loadHomeBootstrap(query);
 
   return c.json(response);
 });

@@ -6,45 +6,44 @@ import { setPublicCacheHeaders } from "../lib/http-cache";
 
 const categories = new Hono();
 
-categories.get("/", async (c) => {
-  const cacheKey = "categories:list";
-  const response = await cacheGetOrSet(
-    cacheKey,
-    CACHE_TTL.CATEGORIES,
-    async () => {
-      const categoriesWithCounts = await prisma.category.findMany({
-        orderBy: { name: "asc" },
-        include: {
-          _count: {
-            select: { deals: { where: { isActive: true } } },
-          },
+export function loadCategoryList() {
+  return cacheGetOrSet("categories:list", CACHE_TTL.CATEGORIES, async () => {
+    const categoriesWithCounts = await prisma.category.findMany({
+      orderBy: { name: "asc" },
+      include: {
+        _count: {
+          select: { deals: { where: { isActive: true } } },
         },
-      });
+      },
+    });
 
-      const sortedCategories = categoriesWithCounts.sort((a, b) => {
-        const aIsOther = a.slug === "other";
-        const bIsOther = b.slug === "other";
+    const sortedCategories = categoriesWithCounts.sort((a, b) => {
+      const aIsOther = a.slug === "other";
+      const bIsOther = b.slug === "other";
 
-        if (aIsOther !== bIsOther) {
-          return aIsOther ? 1 : -1;
-        }
+      if (aIsOther !== bIsOther) {
+        return aIsOther ? 1 : -1;
+      }
 
-        return a.name.localeCompare(b.name);
-      });
+      return a.name.localeCompare(b.name);
+    });
 
-      return {
-        success: true,
-        data: sortedCategories.map((category) => ({
-          id: category.id,
-          name: category.name,
-          slug: category.slug,
-          icon: category.icon,
-          color: category.color,
-          dealCount: category._count.deals,
-        })),
-      };
-    },
-  );
+    return {
+      success: true,
+      data: sortedCategories.map((category) => ({
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+        icon: category.icon,
+        color: category.color,
+        dealCount: category._count.deals,
+      })),
+    };
+  });
+}
+
+categories.get("/", async (c) => {
+  const response = await loadCategoryList();
 
   setPublicCacheHeaders(c, {
     maxAge: CACHE_TTL.CATEGORIES,
