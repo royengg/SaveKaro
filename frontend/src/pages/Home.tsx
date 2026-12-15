@@ -22,7 +22,7 @@ import { dedupeDeals } from "@/lib/dealDeduping";
 import { getNextRegion, getRegionMeta } from "@/lib/regions";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import type { Category } from "@/store/filterStore";
+import type { Category, Deal } from "@/store/filterStore";
 import { FeaturedDealsCarousel } from "@/components/home/FeaturedDealsCarousel";
 import { AmazonDealsSplitCarousel } from "@/components/home/AmazonDealsSplitCarousel";
 import { CouponDealsCarousel } from "@/components/home/CouponDealsCarousel";
@@ -47,22 +47,24 @@ import { useMasonryPagination } from "@/hooks/useMasonryPagination";
 import { useHomeRecommendations } from "@/hooks/useHomeRecommendations";
 import { useVoiceSearch } from "@/hooks/useVoiceSearch";
 import { captureEvent } from "@/lib/analytics/events";
+import {
+  HOME_INITIAL_DEALS_SLOT,
+  HOME_SEED_QUERY,
+  renderHomeFeedSkeleton,
+  renderHomeFeedTiles,
+} from "@savekaro/content/home-feed";
 
 const FilterDialog = lazy(() => import("@/components/filters/FilterDialog"));
 const DealGrid = lazy(() => import("@/components/deals/DealGrid"));
 
-function DealGridFallback() {
-  return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-      {Array.from({ length: 10 }).map((_, index) => (
-        <div key={index} className="space-y-2">
-          <div className="h-44 w-full rounded-2xl bg-secondary/60" />
-          <div className="h-4 w-full rounded bg-secondary/70" />
-          <div className="h-4 w-2/3 rounded bg-secondary/70" />
-        </div>
-      ))}
-    </div>
+// The server fills this same placeholder with the first page of deals, so the loading
+// grid shows real, crawlable deal links until the masonry feed is ready.
+function DealGridFallback({ deals }: { deals?: Deal[] }) {
+  const html = useMemo(
+    () => (deals?.length ? renderHomeFeedTiles(deals.slice(0, HOME_SEED_QUERY.limit)) : renderHomeFeedSkeleton()),
+    [deals],
   );
+  return <div id={HOME_INITIAL_DEALS_SLOT} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 
@@ -618,7 +620,7 @@ export function Home() {
               <CouponDealsCarousel deals={deals} isLoading={isLoading} />
 
               {isFeedReady ? (
-                <Suspense fallback={<DealGridFallback />}>
+                <Suspense fallback={<DealGridFallback deals={displayDeals} />}>
                   <DealGrid
                     deals={displayDeals}
                     isLoading={isLoading}
@@ -627,7 +629,7 @@ export function Home() {
                   />
                 </Suspense>
               ) : (
-                <DealGridFallback />
+                <DealGridFallback deals={displayDeals} />
               )}
 
               {/* Keep the loading indicator below the grid. */}

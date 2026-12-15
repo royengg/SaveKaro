@@ -6,6 +6,12 @@ import {
   hasMeaningfulTitle,
   type DealSeoInput,
 } from "./deal-seo";
+import {
+  HOME_INITIAL_DEALS_SLOT,
+  renderHomeFeedSkeleton,
+  renderHomeFeedTiles,
+} from "./home-feed";
+import { renderCategorySkeleton, renderCategoryTiles } from "./categories";
 
 const now = Date.parse("2026-12-15T08:00:00Z");
 const deal = (overrides: Partial<DealSeoInput> = {}): DealSeoInput => ({
@@ -72,5 +78,34 @@ describe("deal metadata", () => {
   test("descriptions do not invent a price", () => {
     const description = dealMetaDescription(deal({ dealPrice: null, originalPrice: null, discountPercent: null }));
     expect(description).not.toMatch(/₹|% off/);
+  });
+});
+
+describe("server-rendered public markup", () => {
+  test("homepage tiles are crawlable links in the original loading grid", () => {
+    const html = renderHomeFeedTiles([
+      { id: "abc", title: "Nike <Air> Force", dealPrice: "6295", currency: "INR", store: "Myntra", imageUrl: "https://example.com/a.jpg" },
+      { id: "def", title: "Plum Lip Balm", imageUrl: "javascript:alert(1)" },
+    ]);
+    expect(html).toContain('<a href="/deal/abc">Nike &lt;Air&gt; Force</a>');
+    expect(html).toContain('href="/deal/def"');
+    expect(html).toContain("₹6,295 · Myntra");
+    expect(html).toContain('fetchpriority="high"');
+    expect(html).not.toContain("javascript:");
+    expect(html.startsWith('<ul class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"')).toBe(true);
+  });
+
+  test("an empty feed keeps the original skeleton", () => {
+    expect(renderHomeFeedTiles([])).toBe(renderHomeFeedSkeleton());
+    expect(renderHomeFeedSkeleton().match(/class="space-y-2"/g)).toHaveLength(10);
+    expect(HOME_INITIAL_DEALS_SLOT).toBe("home-initial-deals");
+  });
+
+  test("category tiles link to the category feed", () => {
+    const html = renderCategoryTiles([{ id: "1", name: "Home & Kitchen", slug: "home-kitchen", dealCount: 3 }]);
+    expect(html).toContain('href="/?category=home-kitchen"');
+    expect(html).toContain("Home &amp; Kitchen");
+    expect(html).toContain("3 deals");
+    expect(renderCategorySkeleton().match(/data-slot="skeleton"/g)).toHaveLength(10);
   });
 });

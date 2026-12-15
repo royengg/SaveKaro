@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { HOME_INITIAL_DEALS_SLOT, renderHomeFeedSkeleton } from "@savekaro/content/home-feed";
+import { CATEGORIES_SLOT, CATEGORY_GRID_CLASS, renderCategorySkeleton } from "@savekaro/content/categories";
 
 const HOUR = 3_600_000;
 const decimal = (value: number) => ({ toString: () => value.toFixed(2), toJSON: () => value.toFixed(2) });
@@ -9,7 +11,11 @@ let failLookup = false;
 let templates: Record<string, string> = {};
 
 const appTemplate = "<!doctype html><html><head><!-- savekaro:metadata --></head><body><div id=\"root\"></div></body></html>";
-const defaultTemplates = () => ({ "_application.html": appTemplate });
+const defaultTemplates = () => ({
+  "_application.html": appTemplate,
+  "_home.html": `<html><head><title>SaveKaro</title></head><body><main><div id="${HOME_INITIAL_DEALS_SLOT}">${renderHomeFeedSkeleton()}</div></main></body></html>`,
+  "_categories.html": `<html><head><title>Categories</title></head><body><div id="${CATEGORIES_SLOT}" class="${CATEGORY_GRID_CLASS}">${renderCategorySkeleton()}</div></body></html>`,
+});
 
 function row(id: string, overrides: Record<string, unknown> = {}): Row {
   return {
@@ -61,9 +67,35 @@ mock.module("../lib/web-document", () => ({
   },
 }));
 mock.module("../lib/logger", () => ({ default: { info() {}, warn() {}, error() {}, debug() {} } }));
+mock.module("../services/home-bootstrap", () => ({
+  loadHomeBootstrap: async () => ({
+    success: true,
+    data: {
+      feed: {
+        success: true,
+        data: [
+          { id: "home_a", title: "Nike Air Force 1 '07", cleanTitle: null, dealPrice: decimal(6295), currency: "INR", store: "Myntra", imageUrl: "/a.webp" },
+          { id: "home_b", title: "Plum Lip Balm", cleanTitle: null, dealPrice: null, currency: "INR", store: null, imageUrl: null },
+        ],
+        pagination: { page: 1, limit: 20, total: 2, totalPages: 1, hasMore: false },
+      },
+      amazonDeals: [],
+      myntraDeals: [],
+    },
+  }),
+}));
+mock.module("./categories", () => ({
+  loadCategoryList: async () => ({
+    success: true,
+    data: [{ id: "c1", name: "Fashion", slug: "fashion", icon: null, color: null, dealCount: 12 }],
+  }),
+}));
+
 const { default: dealPreview } = await import("./deal-preview");
+const { default: publicPages } = await import("./public-pages");
 
 const appDocument = { headers: { "X-SaveKaro-Document": "app" } };
+const dealLinks = (html: string) => new Set([...html.matchAll(/href="(\/deal\/[^"]+)"/g)].map((match) => match[1]));
 const robots = (html: string) => html.match(/<meta name="robots" content="([^"]+)"/)?.[1] ?? null;
 const canonicals = (html: string) => [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map((match) => match[1]);
 
@@ -80,6 +112,45 @@ beforeEach(() => {
     row("fake", { status: "FAKE", productUrl: "https://www.amazon.in/dp/B0FAKE0000" }),
   ];
   dealRows[1].productUrl = dealRows[0].productUrl;
+});
+
+describe("homepage document", () => {
+  test("puts the first feed deals in the initial HTML as links, with the same data for React", async () => {
+    const response = await publicPages.request("/");
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect([...dealLinks(html)]).toEqual(["/deal/home_a", "/deal/home_b"]);
+    expect(html).not.toContain(renderHomeFeedSkeleton());
+    const seed = JSON.parse(html.match(/<script type="application\/json" id="home-bootstrap-data">(.*?)<\/script>/)![1]);
+    expect(seed.query).toEqual({ region: "INDIA", sortBy: "newest", limit: 20 });
+    expect(seed.response.data.feed.data.map((deal: Row) => deal.id)).toEqual(["home_a", "home_b"]);
+    expect(response.headers.get("cache-control")).toContain("public");
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("tracking parameters keep the links; a category filter serves the plain page", async () => {
+    expect(dealLinks(await (await publicPages.request("/?utm_source=newsletter")).text()).size).toBe(2);
+    const filtered = await (await publicPages.request("/?category=fashion")).text();
+    expect(dealLinks(filtered).size).toBe(0);
+    expect(filtered).toContain(renderHomeFeedSkeleton());
+  });
+
+  test("a template without the placeholder fails over instead of serving a broken page", async () => {
+    templates["_home.html"] = "<html><body></body></html>";
+    const response = await publicPages.request("/");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("30");
+  });
+});
+
+describe("categories document", () => {
+  test("lists category links in the initial HTML", async () => {
+    const html = await (await publicPages.request("/categories")).text();
+    expect(html).toContain('href="/?category=fashion"');
+    expect(html).toContain("12 deals");
+    expect(html).toContain('id="public-categories-data"');
+    expect(html).not.toContain(renderCategorySkeleton());
+  });
 });
 
 describe("deal documents", () => {
