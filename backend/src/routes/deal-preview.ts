@@ -1,5 +1,5 @@
 import { getMerchantImageOverride, merchantImageSelect } from "../services/merchant-images/presentation";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
 import { stripHtml } from "../lib/sanitize";
@@ -8,6 +8,14 @@ import { normalizeWatchedProductUrl } from "../lib/price-alert-watch";
 import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
+import {
+  DEAL_INDEX_WINDOW_DAYS,
+  dealDisplayTitle,
+  dealIndexability,
+  dealMetaDescription,
+  dealPageTitle,
+  formatDealPrice,
+} from "@savekaro/content/deal-seo";
 
 const dealPreview = new Hono();
 
@@ -24,62 +32,6 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
-
-function truncateText(value: string, maxLength: number): string {
-  if (value.length <= maxLength) {
-    return value;
-  }
-
-  return `${value.slice(0, maxLength - 1).trimEnd()}...`;
-}
-
-function formatMoney(value: string | null, currency = "INR"): string | null {
-  if (!value) {
-    return null;
-  }
-
-  const amount = Number.parseFloat(value);
-  if (!Number.isFinite(amount)) {
-    return null;
-  }
-
-  const locale = currency === "INR" ? "en-IN" : "en-US";
-
-  try {
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount}`;
-  }
-}
-
-function buildDescription(deal: {
-  description: string | null;
-  store: string | null;
-  discountPercent: number | null;
-  dealPrice: string | null;
-  currency: string;
-}): string {
-  const cleanedDescription = deal.description ? stripHtml(deal.description).trim() : "";
-  if (cleanedDescription) {
-    return truncateText(cleanedDescription, 180);
-  }
-
-  const price = formatMoney(deal.dealPrice, deal.currency);
-  const fallbackParts = [
-    deal.store ? `Store: ${deal.store}` : null,
-    typeof deal.discountPercent === "number"
-      ? `${deal.discountPercent}% off`
-      : null,
-    price ? `Listed price: ${price}` : null,
-    "Open this deal on SaveKaro.",
-  ].filter(Boolean);
-
-  return fallbackParts.join(". ");
 }
 
 function buildImageUrl(imageUrl: string | null): string {
@@ -102,37 +54,44 @@ function safeUrl(value: string | null, base?: string): string | null {
 interface DealHead {
   title: string;
   description: string;
-  canonicalUrl: string;
+  canonicalUrl?: string;
   imageUrl: string;
   noindex?: boolean;
   publishedAt?: string;
+  modifiedAt?: string;
 }
 
 function renderHead(params: DealHead) {
   const title = escapeHtml(params.title);
   const pageTitle = title.includes("SaveKaro") ? title : `${title} | SaveKaro`;
   const description = escapeHtml(params.description);
-  const canonicalUrl = escapeHtml(params.canonicalUrl);
+  const canonicalUrl = params.canonicalUrl ? escapeHtml(params.canonicalUrl) : null;
   const imageUrl = escapeHtml(params.imageUrl);
-  const schema = params.publishedAt && !params.noindex ? JSON.stringify({
+  // A deal page describes a third-party offer, so it is marked up as a web page published by
+  // SaveKaro rather than as a Product or Offer that SaveKaro sells.
+  const schema = params.publishedAt && params.canonicalUrl && !params.noindex ? JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebPage",
+    "@id": params.canonicalUrl,
     name: params.title,
     description: params.description,
     url: params.canonicalUrl,
     datePublished: params.publishedAt,
+    ...(params.modifiedAt ? { dateModified: params.modifiedAt } : {}),
+    primaryImageOfPage: { "@type": "ImageObject", url: params.imageUrl },
     isPartOf: { "@type": "WebSite", "@id": `${FRONTEND_URL}/#website`, name: "SaveKaro" },
+    publisher: { "@id": `${FRONTEND_URL}/#organization` },
   }).replaceAll("<", "\\u003c") : null;
 
   return `<title>${pageTitle}</title>
     <meta name="description" content="${description}" />
-    ${params.noindex ? '<meta name="robots" content="noindex" />' : ""}
-    <link rel="canonical" href="${canonicalUrl}" />
+    ${params.noindex ? '<meta name="robots" content="noindex, follow" />' : ""}
+    ${canonicalUrl ? `<link rel="canonical" href="${canonicalUrl}" />` : ""}
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="SaveKaro" />
     <meta property="og:title" content="${pageTitle}" />
     <meta property="og:description" content="${description}" />
-    <meta property="og:url" content="${canonicalUrl}" />
+    ${canonicalUrl ? `<meta property="og:url" content="${canonicalUrl}" />` : ""}
     <meta property="og:image" content="${imageUrl}" />
     <meta property="og:image:alt" content="${title}" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -238,7 +197,7 @@ function renderPreviewHtml(params: DealHead) {
           <p class="eyebrow">SaveKaro Deal</p>
           <h1>${escapeHtml(params.title)}</h1>
           <p>${escapeHtml(params.description)}</p>
-          <a href="${escapeHtml(params.canonicalUrl)}">Open on SaveKaro</a>
+          ${params.canonicalUrl ? `<a href="${escapeHtml(params.canonicalUrl)}">Open on SaveKaro</a>` : ""}
         </div>
       </article>
     </main>
@@ -255,31 +214,81 @@ async function renderAppDocument(head: DealHead, body: string) {
     .replace(ROOT_MARKER, () => `<div id="root">${body}</div>`);
 }
 
-const sitemapLimit = 1_000;
+// Upper bound for one sitemap file is 50,000 URLs; the indexing window keeps this far smaller.
+const sitemapLimit = 5_000;
+const DAY_MS = 86_400_000;
+
+const dealDocumentSelect = {
+  id: true,
+  title: true,
+  cleanTitle: true,
+  description: true,
+  store: true,
+  discountPercent: true,
+  dealPrice: true,
+  originalPrice: true,
+  currency: true,
+  imageUrl: true,
+  merchantImage: { select: merchantImageSelect },
+  productUrl: true,
+  region: true,
+  status: true,
+  isActive: true,
+  expiresAt: true,
+  createdAt: true,
+  titleProcessedAt: true,
+} as const;
+
+type DealDocumentRow = Awaited<ReturnType<typeof findDealDocument>>;
+
+function findDealDocument(id: string) {
+  return prisma.deal.findUnique({ where: { id }, select: dealDocumentSelect });
+}
+
+/** Stored fields with the verified merchant photo and listing name applied, as the API shows them. */
+function presentDeal(row: NonNullable<DealDocumentRow>) {
+  const deal = { ...row, ...getMerchantImageOverride(row, row.merchantImage) };
+  return {
+    ...deal,
+    dealPrice: deal.dealPrice?.toString() ?? null,
+    originalPrice: deal.originalPrice?.toString() ?? null,
+  };
+}
+
+/** The last change shoppers can see: publication, or the later cleaned title. */
+function lastModified(row: { createdAt: Date; titleProcessedAt: Date | null }) {
+  return row.titleProcessedAt && row.titleProcessedAt > row.createdAt ? row.titleProcessedAt : row.createdAt;
+}
 
 dealPreview.get("/sitemap-deals.xml", async (c) => {
   try {
     const sitemap = await cacheGetOrSet("deals:sitemap", 60, async () => {
+      const now = Date.now();
       const deals = await prisma.deal.findMany({
         where: {
           isActive: true,
           status: "ACTIVE",
-          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(now) } }],
           store: { not: null },
+          createdAt: { gte: new Date(now - DEAL_INDEX_WINDOW_DAYS * DAY_MS) },
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: sitemapLimit,
-        select: { id: true, productUrl: true, region: true },
+        select: dealDocumentSelect,
       });
       const seen = new Set<string>();
       const entries: string[] = [];
-      for (const deal of deals) {
+      for (const row of deals) {
+        const deal = presentDeal(row);
+        // Only pages the deal document itself would offer for indexing.
+        if (dealIndexability(deal, now) !== "indexable") continue;
         const merchantUrl = safeUrl(deal.productUrl);
         if (!merchantUrl) continue;
         const key = `${deal.region}:${normalizeWatchedProductUrl(merchantUrl) ?? merchantUrl}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        entries.push(`  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(deal.id)}</loc></url>`);
+        const lastmod = lastModified(row).toISOString();
+        entries.push(`  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(deal.id)}</loc><lastmod>${lastmod}</lastmod></url>`);
       }
       return [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -299,75 +308,71 @@ dealPreview.get("/sitemap-deals.xml", async (c) => {
   }
 });
 
+async function respondMissing(c: Context, id: string, appDocument: boolean, status: 404 | 410) {
+  const removed = status === 410;
+  const message = removed
+    ? "This deal was removed from SaveKaro."
+    : "This deal may have been removed or the link is incorrect.";
+  const head = {
+    title: removed ? "Deal removed | SaveKaro" : "Deal not found | SaveKaro",
+    description: message,
+    imageUrl: buildImageUrl(null),
+    noindex: true,
+  };
+  c.header("Cache-Control", removed ? "public, max-age=300" : "no-store");
+  return c.html(
+    appDocument
+      ? await renderAppDocument(head, `<main class="mx-auto max-w-4xl px-4 py-5"><h1>${removed ? "Deal removed" : "Deal not found"}</h1><p>${message}</p><a href="/">Back to SaveKaro</a></main>`)
+      : renderPreviewHtml(head),
+    status,
+  );
+}
+
 dealPreview.get("/deal/:id", async (c) => {
   const id = c.req.param("id");
   const appDocument = c.req.header("X-SaveKaro-Document") === "app";
   try {
-    const row = await prisma.deal.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        title: true,
-        cleanTitle: true,
-        description: true,
-        store: true,
-        discountPercent: true,
-        dealPrice: true,
-        currency: true,
-        imageUrl: true,
-        merchantImage: { select: merchantImageSelect },
-        productUrl: true,
-        region: true,
-        status: true,
-        isActive: true,
-        expiresAt: true,
-        createdAt: true,
-      },
-    });
+    const row = await findDealDocument(id);
+    if (!row) return respondMissing(c, id, appDocument, 404);
+    // Deals moderators marked as fake are gone for good; keep the record, answer 410.
+    if (row.status === "FAKE") return respondMissing(c, id, appDocument, 410);
 
-    if (!row) {
-      const head = {
-        title: "Deal not found | SaveKaro",
-        description: "This deal may have been removed or the link is incorrect.",
-        canonicalUrl: `${FRONTEND_URL}/deal/${encodeURIComponent(id)}`,
-        imageUrl: buildImageUrl(null),
-        noindex: true,
-      };
-      c.header("Cache-Control", "no-store");
-      return c.html(
-        appDocument
-          ? await renderAppDocument(head, '<main class="mx-auto max-w-4xl px-4 py-5"><h1>Deal not found</h1><p>This deal may have been removed or the link is incorrect.</p><a href="/">Back to SaveKaro</a></main>')
-          : renderPreviewHtml(head),
-        404,
-      );
-    }
-
-    const deal = { ...row, ...getMerchantImageOverride(row, row.merchantImage) };
+    const deal = presentDeal(row);
     const canonicalUrl = `${FRONTEND_URL}/deal/${encodeURIComponent(deal.id)}`;
-    const displayTitle = stripHtml(deal.title).trim() || "SaveKaro deal";
-    const title = stripHtml(deal.cleanTitle ?? "").trim() || displayTitle;
-    const description = buildDescription({
-      ...deal,
-      dealPrice: deal.dealPrice != null ? deal.dealPrice.toString() : null,
-    });
+    const displayTitle = stripHtml(deal.title).trim() || dealDisplayTitle(deal);
+    const description = dealMetaDescription(deal);
     const imageUrl = buildImageUrl(deal.imageUrl);
-    const active = deal.isActive && deal.status === "ACTIVE" &&
-      (!deal.expiresAt || deal.expiresAt.getTime() > Date.now());
-    const publishedAt = deal.createdAt.toISOString();
-    const head = { title, description, canonicalUrl, imageUrl, publishedAt, noindex: !active };
+    const indexability = dealIndexability(deal);
+    const publishedAt = row.createdAt.toISOString();
+    const head = {
+      title: dealPageTitle(deal),
+      description,
+      canonicalUrl,
+      imageUrl,
+      publishedAt,
+      modifiedAt: lastModified(row).toISOString(),
+      noindex: indexability !== "indexable",
+    };
+    c.header("X-SaveKaro-Index", indexability);
 
     if (appDocument) {
-      const price = formatMoney(deal.dealPrice?.toString() ?? null, deal.currency);
+      const currency = deal.currency || "INR";
+      const price = formatDealPrice(deal.dealPrice, currency);
+      const original = formatDealPrice(deal.originalPrice, currency);
+      const showOriginal = price && original && Number(deal.originalPrice) > Number(deal.dealPrice);
       const merchant = safeUrl(injectAffiliateTag(deal.productUrl, deal.store, deal.region));
       const details = stripHtml(deal.description ?? "").trim();
       const date = publishedAt.slice(0, 10);
+      const discount = typeof deal.discountPercent === "number" && deal.discountPercent > 0 && deal.discountPercent < 100
+        ? ` <span>${deal.discountPercent}% off</span>`
+        : "";
       const body = `<main class="mx-auto max-w-7xl px-4 py-5 pb-8 md:pb-10">
         <a href="/">Back to SaveKaro</a>
         <article class="mt-4 rounded-2xl border bg-card p-5 md:p-7">
           <h1 class="text-2xl font-bold md:text-3xl">${escapeHtml(displayTitle)}</h1>
           <p>${deal.store ? `${escapeHtml(deal.store)} · ` : ""}<time datetime="${date}">${date}</time></p>
           ${deal.imageUrl && imageUrl !== buildImageUrl(null) ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(displayTitle)}" class="max-h-[420px] object-contain">` : ""}
-          ${price ? `<p><strong>Listed deal price ${escapeHtml(price)}</strong></p>` : "<p>Check store pricing</p>"}
+          ${price ? `<p><strong>Listed deal price ${escapeHtml(price)}</strong>${showOriginal ? ` <del>${escapeHtml(original)}</del>` : ""}${discount}</p>` : "<p>Check store pricing</p>"}
           ${details ? `<p>${escapeHtml(details)}</p>` : ""}
           ${merchant ? `<a href="${escapeHtml(merchant)}" rel="nofollow sponsored noopener noreferrer">Visit Store</a>` : ""}
           <p>Confirm current pricing, availability, and coupon terms with the retailer. <a href="/affiliate-disclosure">Affiliate disclosure</a></p>

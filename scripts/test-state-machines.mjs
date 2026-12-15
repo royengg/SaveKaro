@@ -23,6 +23,8 @@ const suites = [
   ["backend", "src/services/scraper-recovery.test.ts"],
   ["backend", "src/services/reddit/parser-recovery.test.ts"],
   ["backend", "src/services/reddit/client-recovery.test.ts"],
+  ["packages/content", "src/deal-seo.test.ts"],
+  ["backend", "src/routes/public-documents.test.ts"],
 ];
 const failures = [];
 
