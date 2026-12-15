@@ -50,9 +50,22 @@ if (live) {
   assert.equal(probe.origin, origin);
   await get(probe.pathname);
   await get("/deal/invalid-public-document-probe", 404);
-  console.log(`Verified ${pageUrls.length} public pages and ${deals.length} deal sitemap entries`);
+  const dealsXml = (await get("/sitemap-deals.xml")).text;
+  assert.equal((dealsXml.match(/<lastmod>/g) || []).length, deals.length, "every deal entry has lastmod");
+  const probeHtml = (await get(probe.pathname)).text;
+  assert.doesNotMatch(probeHtml, /<meta name="robots" content="[^"]*noindex/i, "sitemap deals are indexable");
+  // The homepage and categories ship real links in the first HTML response.
+  const home = (await get("/")).text;
+  const homeLinks = new Set([...home.matchAll(/href="(\/deal\/[^"]+)"/g)].map(match => match[1]));
+  assert(homeLinks.size > 0, "homepage initial HTML links to deals");
+  assert.equal((home.match(/id="home-bootstrap-data"/g) || []).length, 1);
+  assert.match((await get("/categories")).text, /href="\/\?category=[^"]+"/, "categories initial HTML links to categories");
+  console.log(`Verified ${pageUrls.length} public pages, ${deals.length} deal sitemap entries and ${homeLinks.size} homepage deal links`);
 } else {
   const template = await get("/_application.html");
   assert(template.text.includes("<!-- savekaro:metadata -->") && template.text.includes('<div id="root"></div>'));
+  // The backend fills these placeholders; prerender.mjs checks their exact markup.
+  assert.match((await get("/_home.html")).text, /<div id="home-initial-deals"><div class="grid /);
+  assert.match((await get("/_categories.html")).text, /<div id="public-categories" class="grid /);
   console.log(`Verified ${pageUrls.length} built public documents`);
 }

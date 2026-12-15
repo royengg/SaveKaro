@@ -3,6 +3,7 @@ import {
   useInfiniteQuery,
   useQueryClient,
   type InfiniteData,
+  type QueryClient,
 } from "@tanstack/react-query";
 import api from "@/lib/api";
 import type { Deal, DealRegion } from "@/store/filterStore";
@@ -89,6 +90,35 @@ export function useDeals(params?: {
   });
 }
 
+export interface HomeBootstrapKeyParams {
+  category: string | null;
+  store: string | null;
+  minDiscount: number | null;
+  search: string;
+  sortBy: "newest" | "popular" | "discount";
+  region: DealRegion | null;
+}
+
+/** Shares one home bootstrap response with the feed and store carousels. */
+export function applyHomeBootstrap(
+  queryClient: QueryClient,
+  queryKeyParams: HomeBootstrapKeyParams,
+  data: HomeBootstrapResponse["data"],
+  updatedAt?: number,
+) {
+  const options = updatedAt ? { updatedAt } : undefined;
+  queryClient.setQueryData<InfiniteData<DealsResponse, number>>(
+    ["deals", { ...queryKeyParams, limit: DEALS_PAGE_LIMIT }],
+    (current) => ({
+      pages: [data.feed, ...(current?.pages.slice(1) ?? [])],
+      pageParams: current?.pageParams.length ? current.pageParams : [1],
+    }),
+    options,
+  );
+  queryClient.setQueryData(["amazon-deals", "v3", queryKeyParams.region], data.amazonDeals, options);
+  queryClient.setQueryData(["store-deals", "myntra", queryKeyParams.region], data.myntraDeals, options);
+}
+
 export function useHomeBootstrap(params?: {
   category?: string | null;
   store?: string | null;
@@ -121,27 +151,7 @@ export function useHomeBootstrap(params?: {
         region: params?.region || undefined,
       }, signal)) as HomeBootstrapResponse;
 
-      const dealsKeyParams = {
-        ...queryKeyParams,
-        limit: DEALS_PAGE_LIMIT,
-      };
-      const dealsKey = ["deals", dealsKeyParams] as const;
-      queryClient.setQueryData<InfiniteData<DealsResponse, number>>(
-        dealsKey,
-        (current) => ({
-          pages: [response.data.feed, ...(current?.pages.slice(1) ?? [])],
-          pageParams: current?.pageParams.length ? current.pageParams : [1],
-        }),
-      );
-
-      queryClient.setQueryData(
-        ["amazon-deals", "v3", params?.region ?? null],
-        response.data.amazonDeals,
-      );
-      queryClient.setQueryData(
-        ["store-deals", "myntra", params?.region ?? null],
-        response.data.myntraDeals,
-      );
+      applyHomeBootstrap(queryClient, queryKeyParams, response.data);
       return response.data;
     },
     enabled: params?.enabled ?? true,

@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
 import { MYNTRA_OFFERS_SLOT } from "@savekaro/content/myntra-deals";
+import { HOME_INITIAL_DEALS_SLOT, renderHomeFeedSkeleton } from "@savekaro/content/home-feed";
+import { CATEGORIES_SLOT, CATEGORY_GRID_CLASS, renderCategorySkeleton } from "@savekaro/content/categories";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dist = join(root, "dist");
@@ -47,6 +49,7 @@ function renderHead(metadata, siteUrl, schemaType) {
     ...(schemaType === "Article" ? {
       headline: metadata.title.replace(/ \| SaveKaro$/, ""),
       mainEntityOfPage: metadata.url,
+      author: { "@type": "Organization", ...organization, url: `${siteUrl}/` },
       publisher: { "@type": "Organization", ...organization, url: `${siteUrl}/` },
     } : { isPartOf: { "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SaveKaro" } }),
   };
@@ -97,6 +100,14 @@ try {
     if (path === "/myntra-deals" && !body.includes(`<div id="${MYNTRA_OFFERS_SLOT}"></div>`)) {
       throw new Error("Missing the Myntra offer list in the public document template.");
     }
+    // The backend fills these loading grids with live data; see backend/src/routes/public-pages.ts.
+    if (path === "/" && !body.includes(`<div id="${HOME_INITIAL_DEALS_SLOT}">${renderHomeFeedSkeleton()}</div>`)) {
+      throw new Error("Missing the homepage deal placeholder in the public document template.");
+    }
+    if (path === "/categories" &&
+        !body.includes(`<div id="${CATEGORIES_SLOT}" class="${CATEGORY_GRID_CLASS}">${renderCategorySkeleton()}</div>`)) {
+      throw new Error("Missing the category placeholder in the public document template.");
+    }
     if (metadata.lastUpdated) {
       // The content shells use English editorial dates without a time zone.
       const date = new Date(`${metadata.lastUpdated} UTC`);
@@ -104,7 +115,11 @@ try {
       metadata.dateModified = date.toISOString().slice(0, 10);
     }
     const schemaType = path === "/" ? "WebSite" : path.startsWith("/guides/") ? "Article" : "WebPage";
-    await writePage(path === "/" ? "index.html" : `${path.slice(1)}/index.html`, renderHead(metadata, SITE_URL, schemaType), body);
+    const head = renderHead(metadata, SITE_URL, schemaType);
+    await writePage(path === "/" ? "index.html" : `${path.slice(1)}/index.html`, head, body);
+    // Templates for the backend documents. nginx serves the static copies above if the backend fails.
+    if (path === "/") await writePage("_home.html", head, body);
+    if (path === "/categories") await writePage("_categories.html", head, body);
     pages.set(path, metadata);
   }
 

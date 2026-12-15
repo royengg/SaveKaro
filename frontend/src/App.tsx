@@ -23,6 +23,7 @@ import "@/components/layout/desktop-rail.css";
 
 import Home from "@/pages/Home"; // Eager loaded for instant LCP
 const IconRail = lazy(() => import("@/components/layout/IconRail"));
+import { primePublicSeeds } from "@/lib/publicSeeds";
 const BottomNav = lazy(() => import("@/components/layout/BottomNav"));
 const Toaster = lazy(() =>
   import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })),
@@ -76,6 +77,7 @@ const queryClient = new QueryClient({
     },
   },
 });
+primePublicSeeds(queryClient);
 
 function AuthInitializer({ children }: { children: React.ReactNode }) {
   const bootstrapAuth = useAuthStore((state) => state.bootstrapAuth);
