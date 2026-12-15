@@ -50,6 +50,10 @@ if (live) {
   assert.equal(probe.origin, origin);
   await get(probe.pathname);
   await get("/deal/invalid-public-document-probe", 404);
+  const dealsXml = (await get("/sitemap-deals.xml")).text;
+  assert.equal((dealsXml.match(/<lastmod>/g) || []).length, deals.length, "every deal entry has lastmod");
+  const probeHtml = (await get(probe.pathname)).text;
+  assert.doesNotMatch(probeHtml, /<meta name="robots" content="[^"]*noindex/i, "sitemap deals are indexable");
   console.log(`Verified ${pageUrls.length} public pages and ${deals.length} deal sitemap entries`);
 } else {
   const template = await get("/_application.html");

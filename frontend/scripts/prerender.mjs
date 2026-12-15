@@ -47,6 +47,7 @@ function renderHead(metadata, siteUrl, schemaType) {
     ...(schemaType === "Article" ? {
       headline: metadata.title.replace(/ \| SaveKaro$/, ""),
       mainEntityOfPage: metadata.url,
+      author: { "@type": "Organization", ...organization, url: `${siteUrl}/` },
       publisher: { "@type": "Organization", ...organization, url: `${siteUrl}/` },
     } : { isPartOf: { "@type": "WebSite", "@id": `${siteUrl}/#website`, name: "SaveKaro" } }),
   };
