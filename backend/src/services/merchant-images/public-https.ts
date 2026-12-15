@@ -52,7 +52,8 @@ type PublicResponse = {
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
 
-async function requestOnce(url: URL, method: "GET" | "HEAD", budget: AbortSignal): Promise<PublicResponse> {
+export async function requestOnce(url: URL, method: "GET" | "HEAD", budget: AbortSignal): Promise<PublicResponse> {
+  if (!publicWebsiteUrl(url)) throw new UnavailablePublicUrl("Invalid HTTPS destination");
   const signal = AbortSignal.any([budget, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
   signal.throwIfAborted();
   const addresses = await new Promise<Array<{ address: string; family: number }>>((resolve, reject) => {

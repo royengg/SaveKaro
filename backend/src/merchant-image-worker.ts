@@ -1,7 +1,8 @@
 import { chromium, type Browser } from "playwright-core";
 import logger from "./lib/logger";
 import prisma from "./lib/prisma";
-import { discoverMerchantImage } from "./services/merchant-images/browser.mjs";
+import { discoverMyntraImage } from "./services/merchant-images/myntra";
+import { discoverMerchantImage, verifyMyntraGallery } from "./services/merchant-images/browser.mjs";
 import { discoverStructuredImage } from "./services/merchant-images/structured-image";
 import { createMerchantImageProcessor } from "./services/merchant-images/jobs";
 
@@ -33,6 +34,13 @@ async function main() {
   await prisma.$connect();
 
   const processNext = createMerchantImageProcessor(async (target, deal) => {
+    if (target.kind === "myntra") {
+      const result = await discoverMyntraImage(target.url, async (title, images, store) =>
+        verifyMyntraGallery(await getBrowser(), store, title, images, deal.imageUrl));
+      const { host, status, pageTitle, reason } = result;
+      logger.info({ host, status, pageTitle, reason }, "Myntra image discovery");
+      return result;
+    }
     if (target.kind === "metadata") return discoverStructuredImage(target.url, deal.imageUrl);
     const gallery = await discoverMerchantImage(await getBrowser(), target.target, deal);
     if (gallery.blocked || gallery.sourceImage) return gallery;

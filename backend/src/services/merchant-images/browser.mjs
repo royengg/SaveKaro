@@ -1,9 +1,11 @@
 import { classifyDestination, publicHttps } from "./policy.mjs";
 
-async function fulfillWithoutRedirects(route) {
+async function fulfillWithoutRedirects(route, requirePhoto = false) {
   try {
     const response = await route.fetch({ maxRedirects: 0, timeout: 6500 });
-    if (response.status() >= 300 && response.status() < 400) {
+    const invalidPhoto = requirePhoto && (response.status() !== 200 ||
+      !/^image\/(?:jpeg|png|webp|avif)(?:;|$)/i.test(response.headers()["content-type"] ?? ""));
+    if (invalidPhoto || (response.status() >= 300 && response.status() < 400)) {
       await route.abort();
     } else {
       await route.fulfill({ response });
@@ -119,52 +121,65 @@ export async function discoverMerchantImage(browser, target, deal, { screenshot 
       }))];
     }, store.gallery);
 
-    // Capture just the verified merchant asset in a clean Playwright frame.
-    const frame = await context.newPage();
-    let selectedImageUrl;
-    await frame.route("**/*", async (route) => {
-      const request = route.request();
-      // This frame can load only the current gallery candidate, independently of the listing's resource budget.
-      if (request.resourceType() !== "image" || request.method() !== "GET" || request.url() !== selectedImageUrl) {
-        await route.abort();
-        return;
-      }
-      await fulfillWithoutRedirects(route);
-    });
-    await frame.setContent('<style>body{margin:0}img{display:block;max-width:1080px;max-height:1080px;object-fit:contain}</style><img>');
-    for (const asset of images.slice(0, 8)) {
-      const imageUrl = publicHttps(asset);
-      if (!imageUrl || !allowed.has(imageUrl.hostname) ||
-          /(?:logo|placeholder|spinner|no.?image|sprite|payment|\.(?:svg|gif)$)/i.test(imageUrl.pathname)) continue;
-      selectedImageUrl = imageUrl.href;
-      const image = frame.locator("img");
-      const dimensions = await image.evaluate(async (element, source) => {
-        element.src = source;
-        try {
-          await Promise.race([
-            element.decode(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error("Image timeout")), 4000)),
-          ]);
-          return { width: element.naturalWidth, height: element.naturalHeight };
-        } catch {
-          return null;
-        }
-      }, imageUrl.href);
-      if (!dimensions || Math.min(dimensions.width, dimensions.height) < 240 ||
-          Math.max(dimensions.width, dimensions.height) / Math.min(dimensions.width, dimensions.height) > 3) continue;
-
-      const metadata = { listingTitle, sourceImage: imageUrl.href, dimensions };
-      if (publicHttps(deal.imageUrl)?.href === imageUrl.href) {
-        return { ...metadata, reason: "current-image-verified" };
-      }
-      if (!screenshot) return { ...metadata, reason: "image-discovered" };
-      const capture = await image.screenshot({ omitBackground: true, timeout: 4500 });
-      return { ...metadata, capture, reason: "captured" };
-    }
-    return { reason: "gallery-image-unavailable" };
+    return await verifyGallery(context, images, allowed, listingTitle, deal.imageUrl, screenshot);
   } catch (error) {
     return { reason: error.name === "TimeoutError" ? "timeout" : "capture-unavailable", retryable: true };
   } finally {
     await context.close();
   }
+}
+
+export async function verifyMyntraGallery(browser, store, listingTitle, images, originalImage) {
+  const context = await browser.newContext({ serviceWorkers: "block", acceptDownloads: false });
+  try {
+    return await verifyGallery(context, images, new Set(store.media), listingTitle, originalImage, false, true);
+  } finally {
+    await context.close();
+  }
+}
+
+async function verifyGallery(context, images, allowed, listingTitle, originalImage, screenshot, requirePhoto = false) {
+  // Capture just the verified merchant asset in a clean Playwright frame.
+  const frame = await context.newPage();
+  let selectedImageUrl;
+  await frame.route("**/*", async (route) => {
+    const request = route.request();
+    // This frame can load only the current gallery candidate, independently of the listing's resource budget.
+    if (request.resourceType() !== "image" || request.method() !== "GET" || request.url() !== selectedImageUrl) {
+      await route.abort();
+      return;
+    }
+    await fulfillWithoutRedirects(route, requirePhoto);
+  });
+  await frame.setContent('<style>body{margin:0}img{display:block;max-width:1080px;max-height:1080px;object-fit:contain}</style><img>');
+  for (const asset of images.slice(0, 8)) {
+    const imageUrl = publicHttps(asset);
+    if (!imageUrl || !allowed.has(imageUrl.hostname) ||
+        /(?:logo|placeholder|spinner|no.?image|sprite|payment|\.(?:svg|gif)$)/i.test(imageUrl.pathname)) continue;
+    selectedImageUrl = imageUrl.href;
+    const image = frame.locator("img");
+    const dimensions = await image.evaluate(async (element, source) => {
+      element.src = source;
+      try {
+        await Promise.race([
+          element.decode(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Image timeout")), 4000)),
+        ]);
+        return { width: element.naturalWidth, height: element.naturalHeight };
+      } catch {
+        return null;
+      }
+    }, imageUrl.href);
+    if (!dimensions || Math.min(dimensions.width, dimensions.height) < 240 ||
+        Math.max(dimensions.width, dimensions.height) / Math.min(dimensions.width, dimensions.height) > 3) continue;
+
+    const metadata = { listingTitle, sourceImage: imageUrl.href, dimensions };
+    if (publicHttps(originalImage)?.href === imageUrl.href) {
+      return { ...metadata, reason: "current-image-verified" };
+    }
+    if (!screenshot) return { ...metadata, reason: "image-discovered" };
+    const capture = await image.screenshot({ omitBackground: true, timeout: 4500 });
+    return { ...metadata, capture, reason: "captured" };
+  }
+  return { reason: "gallery-image-unavailable" };
 }

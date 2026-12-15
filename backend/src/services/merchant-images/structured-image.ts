@@ -19,12 +19,12 @@ function typeIs(value: unknown, type: string): boolean {
   return [value].flat().some((item) => text(item).split(/[/#]/).pop() === type);
 }
 
-function variantParameters(url: URL): Map<string, string> {
+export function variantParameters(url: URL): Map<string, string> {
   return new Map(Array.from(url.searchParams).flatMap(([key, value]) =>
     variants.has(key.toLowerCase()) && value ? [[key.toLowerCase(), value]] : []));
 }
 
-function sameVariant(expected: Map<string, string>, candidate: URL): boolean {
+export function sameVariant(expected: Map<string, string>, candidate: URL): boolean {
   const actual = variantParameters(candidate);
   return Array.from(expected).every(([key, value]) => actual.get(key) === value);
 }
@@ -42,8 +42,8 @@ function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [value];
 }
 
-export function findStructuredProduct(html: string, page: URL) {
-  const $ = load(html);
+export function findStructuredProduct(html: string | ReturnType<typeof load>, page: URL, myntraId?: string) {
+  const $ = typeof html === "string" ? load(html) : html;
   const products: JsonObject[] = [];
   for (const script of $('script[type="application/ld+json"]').slice(0, 24).toArray()) {
     try {
@@ -80,7 +80,11 @@ export function findStructuredProduct(html: string, page: URL) {
     const explicitlyLinked = urls.some((url) => sameWebsite(page.hostname, url.hostname) &&
       pathname(url) === pathname(page) && sameVariant(wantedVariant, url));
     const sameHeading = !wantedVariant.size && !urls.length && products.length === 1 && heading === titleKey(title);
-    if (!explicitlyLinked && !sameHeading) continue;
+    if (myntraId) {
+      const sku = String(product.sku ?? "");
+      if (/^\d+$/.test(sku) && sku !== myntraId) continue;
+      if (!explicitlyLinked && !(sameHeading && sku === myntraId)) continue;
+    } else if (!explicitlyLinked && !sameHeading) continue;
 
     const images = list(product.image).slice(0, 8)
       .map((image) => websiteUrl(object(image) ? image.contentUrl ?? image.url : image, page))
