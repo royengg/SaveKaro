@@ -17,3 +17,11 @@ export function discoverMerchantImage(
   deal: { region: string; imageUrl?: string | null },
   options?: { screenshot?: boolean },
 ): Promise<MerchantImageDiscovery>;
+
+export function verifyMyntraGallery(
+  browser: Browser,
+  store: MerchantDestination["store"],
+  listingTitle: string,
+  images: string[],
+  originalImage: string | null,
+): Promise<MerchantImageDiscovery>;

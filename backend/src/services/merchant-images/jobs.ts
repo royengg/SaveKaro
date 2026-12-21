@@ -31,21 +31,35 @@ export function blockedRetryDelay(attempts: number): number {
   return Math.min(BLOCKED_PAUSE_MS * 2 ** Math.max(attempts - 1, 0), MAX_BLOCKED_PAUSE_MS);
 }
 
+// Weighted turns keep fresh deals responsive and reserve capacity for both
+// retries (including daily refreshes) and historical jobs under sustained load.
+const turns = ["fresh", "retry", "fresh", "backfill", "fresh", "retry"] as const;
+const queues = {
+  fresh: { outcome: null },
+  retry: { outcome: { not: "backfill-pending" } },
+  backfill: { outcome: "backfill-pending" },
+} satisfies Record<typeof turns[number], Prisma.DealMerchantImageWhereInput>;
+
+async function nextDue(now: Date, turn: number) {
+  const priority = new Set([turns[turn], "fresh", "retry", "backfill"] as const);
+  for (const queue of priority) {
+    const row = await prisma.dealMerchantImage.findFirst({
+      where: { ...queues[queue], nextAttemptAt: { lte: now } },
+      orderBy: [{ nextAttemptAt: "asc" }, { dealId: "asc" }],
+      include: { deal: { select: dealSelect } },
+    });
+    if (row) return row;
+  }
+}
+
 export function createMerchantImageProcessor(discover: Discovery, { storeVisitGapMs = STORE_VISIT_GAP_MS } = {}) {
+  let turn = 0;
   const blockedUntil = new Map<string, number>();
   const lastStoreVisit = new Map<string, number>();
 
   return async function processNextMerchantImage(): Promise<boolean> {
     const now = new Date();
-    const pending = await prisma.dealMerchantImage.findFirst({
-      where: { nextAttemptAt: { lte: now } },
-      orderBy: [
-        { outcome: { sort: "asc", nulls: "first" } },
-        { nextAttemptAt: "asc" },
-        { dealId: "asc" },
-      ],
-      include: { deal: { select: dealSelect } },
-    });
+    const pending = await nextDue(now, turn);
     if (!pending) return false;
 
     const { dealId, deal } = pending;
@@ -96,6 +110,7 @@ export function createMerchantImageProcessor(discover: Discovery, { storeVisitGa
       }
     }
 
+    turn = (turn + 1) % turns.length;
     if (result.blocked && target.kind !== "skip" && attempts < MAX_BLOCKED_ATTEMPTS) {
       const retryAt = Math.max(blockedUntil.get(target.host) ?? 0, Date.now() + blockedRetryDelay(attempts));
       await prisma.dealMerchantImage.updateMany({
