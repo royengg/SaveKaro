@@ -101,6 +101,8 @@ export interface Deal {
   userUpvote?: number | null;
   userSaved?: boolean;
   priceHistory?: PriceHistoryPoint[];
+  /** Whether search engines may index this deal's page, as its server document says. */
+  searchIndexable?: boolean;
 }
 
 export interface Comment {

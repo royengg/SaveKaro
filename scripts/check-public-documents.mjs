@@ -45,15 +45,23 @@ for (const url of pageUrls) {
   assert.doesNotMatch(text, /<meta name="robots" content="[^"]*noindex/i, url.pathname);
 }
 if (live) {
-  const deals = locations(await get("/sitemap-deals.xml"), "urlset");
-  const probe = deals[0];
-  assert.equal(probe.origin, origin);
-  await get(probe.pathname);
+  const dealsXml = await get("/sitemap-deals.xml");
+  const deals = locations(dealsXml, "urlset");
+  assert.equal((dealsXml.text.match(/<lastmod>/g) || []).length, deals.length, "every deal entry has lastmod");
+  // A spread of listed deal pages, newest and oldest included: each must be a real page that
+  // asks to be indexed under the URL the sitemap lists.
+  const sample = [...new Set(Array.from({ length: Math.min(12, deals.length) },
+    (_, index) => deals[Math.round(index * (deals.length - 1) / Math.max(1, Math.min(12, deals.length) - 1))]))];
+  for (const deal of sample) {
+    assert.equal(deal.origin, origin);
+    const { text, headers } = await get(deal.pathname);
+    assert.doesNotMatch(text, /<meta name="robots" content="[^"]*noindex/i, `${deal.pathname} is listed but noindex`);
+    assert.doesNotMatch(headers.get("X-Robots-Tag") || "", /noindex/i, deal.pathname);
+    assert.deepEqual([...text.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map(match => match[1]), [deal.href]);
+    const reason = headers.get("X-SaveKaro-Index");
+    if (reason) assert.match(reason, /^(verified-listing|price-history|recent)$/, deal.pathname);
+  }
   await get("/deal/invalid-public-document-probe", 404);
-  const dealsXml = (await get("/sitemap-deals.xml")).text;
-  assert.equal((dealsXml.match(/<lastmod>/g) || []).length, deals.length, "every deal entry has lastmod");
-  const probeHtml = (await get(probe.pathname)).text;
-  assert.doesNotMatch(probeHtml, /<meta name="robots" content="[^"]*noindex/i, "sitemap deals are indexable");
   // The homepage and categories ship real links in the first HTML response.
   const home = (await get("/")).text;
   const homeLinks = new Set([...home.matchAll(/href="(\/deal\/[^"]+)"/g)].map(match => match[1]));
