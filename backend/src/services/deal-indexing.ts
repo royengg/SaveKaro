@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma";
-import { cacheGetOrSet } from "../lib/cache";
+import { cacheGet, cacheSet } from "../lib/cache";
 import logger from "../lib/logger";
 import { normalizeWatchedProductUrl } from "../lib/price-alert-watch";
 import { getMerchantImageOverride, merchantImageSelect } from "./merchant-images/presentation";
@@ -174,7 +174,7 @@ export async function decideDealIndexing(row: IndexableDealRow, now = Date.now()
   const decision = decideFromSignals(row, history, now);
   if (!decision.indexable) return decision;
   const key = duplicateKey(row);
-  const snapshot = key ? await getDealIndexSnapshot({ waitMs: PAGE_SNAPSHOT_WAIT_MS }) : null;
+  const snapshot = key ? await getPageSnapshot() : null;
   const primary = key && snapshot?.primaries[key];
   return primary && primary !== row.id ? { ...decision, reason: "duplicate", indexable: false } : decision;
 }
@@ -199,14 +199,21 @@ export interface DealIndexSnapshot {
   reasons: Partial<Record<DealIndexReason, number>>;
 }
 
-/** Rebuilt at most this often; a sitemap is fetched far less often than that. */
-export const DEAL_INDEX_TTL_SECONDS = 60 * 60;
-// Deals are judged as they will be when the snapshot is about to be replaced, so a deal that
-// expires or ages out before then is already off the sitemap.
-const DEAL_INDEX_HORIZON_MS = 2 * DEAL_INDEX_TTL_SECONDS * 1000;
-// Parsed copy kept in this process between reads of the shared cache.
-const DEAL_INDEX_MEMO_MS = 5 * 60 * 1000;
+/**
+ * The sitemap rebuilds a snapshot older than this. A full build reads every deal, so builds happen
+ * only when a crawler asks for the sitemap and the last one is this old, at most 8 times a day.
+ */
+export const SITEMAP_SNAPSHOT_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+// Deal pages use a snapshot up to a day old for duplicates, and never wait for a rebuild unless
+// there is none at all.
+const PAGE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Deals are judged as they will be when the sitemap's snapshot is replaced (plus its HTTP cache),
+// so a deal that expires or ages out before then is already off the sitemap.
+const DEAL_INDEX_HORIZON_MS = SITEMAP_SNAPSHOT_MAX_AGE_MS + 60 * 60 * 1000;
 const DEAL_INDEX_CACHE_KEY = "seo:deal-index:v1";
+const DEAL_INDEX_CACHE_SECONDS = 2 * 24 * 60 * 60;
+// How often a process checks the shared cache for a snapshot another process built.
+const DEAL_INDEX_RECHECK_MS = 5 * 60 * 1000;
 const DEAL_INDEX_BATCH = 2_000;
 /** One sitemap file holds at most 50,000 URLs. */
 export const DEAL_SITEMAP_LIMIT = 50_000;
@@ -305,11 +312,18 @@ export async function buildDealIndexSnapshot(now = Date.now()): Promise<DealInde
   };
 }
 
-let memo: { snapshot: DealIndexSnapshot; refreshAfter: number } | null = null;
-let refreshing: Promise<DealIndexSnapshot> | null = null;
+let memo: { snapshot: DealIndexSnapshot; recheckAfter: number } | null = null;
+let rebuilding: Promise<DealIndexSnapshot> | null = null;
 
-function refreshSnapshot(): Promise<DealIndexSnapshot> {
-  refreshing ??= cacheGetOrSet(DEAL_INDEX_CACHE_KEY, DEAL_INDEX_TTL_SECONDS, async () => {
+function remember(snapshot: DealIndexSnapshot) {
+  if (!memo || snapshot.builtAt >= memo.snapshot.builtAt) {
+    memo = { snapshot, recheckAfter: Date.now() + DEAL_INDEX_RECHECK_MS };
+  }
+  return memo.snapshot;
+}
+
+function rebuildSnapshot(): Promise<DealIndexSnapshot> {
+  rebuilding ??= (async () => {
     const started = Date.now();
     const snapshot = await buildDealIndexSnapshot(started);
     logger.info({
@@ -318,44 +332,64 @@ function refreshSnapshot(): Promise<DealIndexSnapshot> {
       reasons: snapshot.reasons,
       ms: Date.now() - started,
     }, "Built the deal search index");
-    return snapshot;
-  }).then((snapshot) => {
-    memo = { snapshot, refreshAfter: Date.now() + DEAL_INDEX_MEMO_MS };
-    return snapshot;
-  }).finally(() => {
-    refreshing = null;
+    await cacheSet(DEAL_INDEX_CACHE_KEY, snapshot, DEAL_INDEX_CACHE_SECONDS);
+    return remember(snapshot);
+  })().finally(() => {
+    rebuilding = null;
   });
-  return refreshing;
+  return rebuilding;
 }
 
-/**
- * The current snapshot. A stale copy is returned at once while a fresh one loads. Without any copy
- * the call waits for one, for at most waitMs when given, and then returns null.
- */
-export async function getDealIndexSnapshot({ waitMs }: { waitMs?: number } = {}): Promise<DealIndexSnapshot | null> {
-  if (memo) {
-    if (memo.refreshAfter <= Date.now()) {
-      refreshSnapshot().catch((error) => logger.warn({ error }, "Could not refresh the deal search index"));
-    }
-    return memo.snapshot;
+interface SnapshotOptions {
+  /** Rebuild a snapshot older than this. */
+  maxAgeMs: number;
+  /** Return an older snapshot at once while a new one builds. */
+  serveStale: boolean;
+  /** Without any snapshot, wait at most this long for one, then return null. */
+  waitMs?: number;
+}
+
+async function snapshotFor({ maxAgeMs, serveStale, waitMs }: SnapshotOptions): Promise<DealIndexSnapshot | null> {
+  const now = Date.now();
+  if (!memo || memo.recheckAfter <= now) {
+    const shared = await cacheGet<DealIndexSnapshot>(DEAL_INDEX_CACHE_KEY).catch(() => null);
+    if (shared) remember(shared);
+    else if (memo) memo.recheckAfter = now + DEAL_INDEX_RECHECK_MS;
   }
-  const loading = refreshSnapshot();
-  if (waitMs === undefined) return loading;
+  const current = memo?.snapshot ?? null;
+  if (current && now - current.builtAt <= maxAgeMs) return current;
+
+  const building = rebuildSnapshot();
+  if (current && serveStale) {
+    building.catch((error) => logger.warn({ error }, "Could not rebuild the deal search index"));
+    return current;
+  }
+  if (waitMs === undefined) return building;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      loading,
+      building,
       new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), waitMs); }),
     ]);
   } catch (error) {
     logger.warn({ error }, "Could not load the deal search index");
-    return null;
+    return current;
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** For tests: forget the parsed snapshot so the next read loads a new one. */
+/** The snapshot the sitemap lists: never older than SITEMAP_SNAPSHOT_MAX_AGE_MS. */
+export function getSitemapSnapshot(): Promise<DealIndexSnapshot | null> {
+  return snapshotFor({ maxAgeMs: SITEMAP_SNAPSHOT_MAX_AGE_MS, serveStale: false });
+}
+
+/** The snapshot deal pages check for duplicates. Pages never wait long for it. */
+function getPageSnapshot(): Promise<DealIndexSnapshot | null> {
+  return snapshotFor({ maxAgeMs: PAGE_SNAPSHOT_MAX_AGE_MS, serveStale: true, waitMs: PAGE_SNAPSHOT_WAIT_MS });
+}
+
+/** For tests: forget the parsed snapshot so the next read loads or builds a new one. */
 export function forgetDealIndexSnapshot() {
   memo = null;
 }

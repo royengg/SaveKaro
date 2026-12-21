@@ -9,6 +9,7 @@ type Row = Record<string, unknown> & { id: string };
 type HistoryRow = { dealId: string; price: number; createdAt: Date };
 let dealRows: Row[] = [];
 let historyRows: HistoryRow[] = [];
+let snapshotBuilds = 0;
 let failLookup = false;
 let templates: Record<string, string> = {};
 
@@ -56,6 +57,11 @@ function sortRows(rows: Row[], orderBy: Order | Order[] = []) {
     return 0;
   });
 }
+function countDeals(where: { status?: string | { not: string }; store?: null }) {
+  return dealRows.filter((deal) =>
+    (typeof where.status === "string" ? deal.status === where.status : deal.status !== where.status?.not) &&
+    (where.store !== null || deal.store == null)).length;
+}
 function historySummary(rows: HistoryRow[]) {
   const prices = rows.map((entry) => entry.price);
   return {
@@ -71,10 +77,10 @@ function historySummary(rows: HistoryRow[]) {
 mock.module("../lib/prisma", () => ({
   default: {
     deal: {
-      count: async ({ where }: { where: { status?: string | { not: string }; store?: null } }) =>
-        dealRows.filter((deal) =>
-          (typeof where.status === "string" ? deal.status === where.status : deal.status !== where.status?.not) &&
-          (where.store !== null || deal.store == null)).length,
+      count: async ({ where }: { where: { status?: string | { not: string }; store?: null } }) => {
+        if (where.status === "FAKE") snapshotBuilds += 1;
+        return countDeals(where);
+      },
       findUnique: async ({ where }: { where: { id: string } }) => {
         if (failLookup) throw new Error("database unavailable");
         return dealRows.find((deal) => deal.id === where.id) ?? null;
@@ -179,6 +185,7 @@ function tracked(dealId: string, prices: number[], firstDaysAgo: number) {
 
 beforeEach(() => {
   forgetDealIndexSnapshot();
+  snapshotBuilds = 0;
   failLookup = false;
   templates = defaultTemplates();
   historyRows = [];
@@ -396,6 +403,26 @@ describe("deal sitemap", () => {
     for (const { reason } of Object.values(EXPECTED)) expected[reason] = (expected[reason] ?? 0) + 1;
     expect(snapshot.reasons).toEqual(expected);
     expect(Object.values(snapshot.reasons).reduce((sum, value) => sum + (value ?? 0), 0)).toBe(dealRows.length);
+  });
+
+  test("pages reuse the snapshot; only the sitemap rebuilds it, and only when it is three hours old", async () => {
+    for (const id of ["good", "duplicate", "verified_90", "tracked_old"]) await dealPreview.request(`/deal/${id}`, appDocument);
+    await dealPreview.request("/sitemap-deals.xml");
+    expect(snapshotBuilds).toBe(1);
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 2 * HOUR;
+      await dealPreview.request("/sitemap-deals.xml");
+      await dealPreview.request("/deal/good", appDocument);
+      expect(snapshotBuilds).toBe(1);
+      Date.now = () => realNow() + 3 * HOUR + 60_000;
+      await dealPreview.request("/deal/good", appDocument);
+      expect(snapshotBuilds).toBe(1);
+      await dealPreview.request("/sitemap-deals.xml");
+      expect(snapshotBuilds).toBe(2);
+    } finally {
+      Date.now = realNow;
+    }
   });
 
   test("no URL is both in the sitemap and noindex", async () => {

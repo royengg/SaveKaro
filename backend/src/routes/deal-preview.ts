@@ -1,5 +1,5 @@
 import { getMerchantImageOverride } from "../services/merchant-images/presentation";
-import { decideDealIndexing, getDealIndexSnapshot, merchantCheckSelect } from "../services/deal-indexing";
+import { decideDealIndexing, getSitemapSnapshot, merchantCheckSelect } from "../services/deal-indexing";
 import { Hono, type Context } from "hono";
 import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
@@ -251,7 +251,7 @@ function presentDeal(row: NonNullable<DealDocumentRow>) {
 dealPreview.get("/sitemap-deals.xml", async (c) => {
   try {
     // The same snapshot decides which deal pages are duplicates, so a listed page is never noindex.
-    const snapshot = await getDealIndexSnapshot();
+    const snapshot = await getSitemapSnapshot();
     if (!snapshot) throw new Error("The deal search index is unavailable");
     const sitemap = [
       '<?xml version="1.0" encoding="UTF-8"?>',
