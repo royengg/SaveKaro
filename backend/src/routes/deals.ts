@@ -31,12 +31,12 @@ import { successResponse, errorResponse, notFoundResponse } from "../lib/respons
 import { validateOwnershipOrAdmin } from "../lib/ownership";
 import { DealManager } from "../services/deal-manager";
 import { CACHE_TTL } from "../config/constants";
-import { merchantImageSelect } from "../services/merchant-images/presentation";
 import { resolveAmazonProductUrl } from "../services/amazon-url-service";
 import { setNoStoreHeaders, setPublicCacheHeaders } from "../lib/http-cache";
 import { getCanonicalStoreKey } from "../lib/store-key";
 import logger from "../lib/logger";
 import { loadHomeBootstrap } from "../services/home-bootstrap";
+import { decideDealIndexing, merchantCheckSelect } from "../services/deal-indexing";
 import {
   captureServerEvent,
   getDealAnalyticsProperties,
@@ -396,7 +396,7 @@ deals.get("/:id", async (c) => {
           discountPercent: true,
           productUrl: true,
           imageUrl: true,
-          merchantImage: { select: merchantImageSelect },
+          merchantImage: { select: merchantCheckSelect },
           store: true,
           source: true,
           region: true,
@@ -423,9 +423,12 @@ deals.get("/:id", async (c) => {
       });
 
       if (!deal) return null;
+      // The same decision as the deal's server document, so the app never contradicts it.
+      const indexing = await decideDealIndexing(deal);
 
       return {
         ...toClientDeal(deal),
+        searchIndexable: indexing.indexable,
         _count: {
           comments: deal.commentCount,
           upvotes: deal.upvoteCount,

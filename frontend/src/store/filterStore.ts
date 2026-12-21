@@ -54,6 +54,8 @@ export interface Deal {
     createdAt: string;
     source?: string;
   }>;
+  /** Whether search engines may index this deal's page, as its server document says. */
+  searchIndexable?: boolean;
 }
 
 export type DiscoveryPreset = "today" | "trending" | "drops" | "liked" | null;

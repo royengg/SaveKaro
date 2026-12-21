@@ -17,16 +17,51 @@ export interface DealSeoInput {
   createdAt: string | Date;
 }
 
-export type DealIndexReason =
-  | "indexable"
+/**
+ * Evidence about a deal that is not on the deal row itself. The backend loads it; the browser
+ * receives only the decision, so both always agree.
+ */
+export interface DealIndexSignals {
+  /**
+   * The last conclusive merchant-page check for the deal's current link:
+   * "verified" when the store showed the product listing, "unavailable" when the store did not
+   * show that product (missing page or a redirect elsewhere). Bot checks, rate limits, timeouts
+   * and checks that never ran are "unknown" and count neither way.
+   */
+  listing?: "verified" | "unavailable" | "unknown";
+  /** Price history shoppers see on the deal page. */
+  priceHistory?: { points: number; distinctPrices: number } | null;
+}
+
+/** Why a deal page is offered to search engines. */
+export type DealIndexedReason = "verified-listing" | "price-history" | "recent";
+
+/** Why a deal page stays reachable but is marked noindex. */
+export type DealExcludedReason =
+  | "removed"
   | "inactive"
   | "expired"
-  | "stale"
   | "no-merchant"
-  | "thin-title";
+  | "thin-title"
+  | "listing-unavailable"
+  | "unverified"
+  | "duplicate";
 
-/** Deals older than this stay reachable but are no longer offered to search engines. */
-export const DEAL_INDEX_WINDOW_DAYS = 30;
+export type DealIndexReason = DealIndexedReason | DealExcludedReason;
+
+const INDEXED_REASONS: ReadonlySet<DealIndexReason> = new Set(["verified-listing", "price-history", "recent"]);
+
+/**
+ * How long a deal can be indexed on the strength of its own post when the store has not
+ * confirmed the listing and it has no price history. Verified and tracked deals have no age limit.
+ */
+export const UNVERIFIED_DEAL_INDEX_DAYS = 30;
+
+/**
+ * Price history that is worth a search visit: the deal page charts it once there are two points,
+ * and three points with at least two prices show a real trend rather than a single change.
+ */
+export const USEFUL_PRICE_HISTORY = { points: 3, distinctPrices: 2 } as const;
 const DAY_MS = 86_400_000;
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -93,19 +128,48 @@ function isRedditDestination(productUrl: string): boolean {
   }
 }
 
-export function dealIndexability(deal: DealSeoInput, now = Date.now()): DealIndexReason {
-  if (deal.isActive === false || (deal.status && deal.status !== "ACTIVE")) return "inactive";
-  const expiresAt = toTime(deal.expiresAt);
-  if (expiresAt !== null && expiresAt <= now) return "expired";
-  const createdAt = toTime(deal.createdAt);
-  if (createdAt === null || now - createdAt > DEAL_INDEX_WINDOW_DAYS * DAY_MS) return "stale";
-  if (!deal.store?.trim() || isRedditDestination(deal.productUrl)) return "no-merchant";
-  if (!hasMeaningfulTitle(dealDisplayTitle(deal))) return "thin-title";
-  return "indexable";
+export function hasUsefulPriceHistory(signals: DealIndexSignals): boolean {
+  const history = signals.priceHistory;
+  return !!history &&
+    history.points >= USEFUL_PRICE_HISTORY.points &&
+    history.distinctPrices >= USEFUL_PRICE_HISTORY.distinctPrices;
 }
 
-export function isDealIndexable(deal: DealSeoInput, now = Date.now()): boolean {
-  return dealIndexability(deal, now) === "indexable";
+export function isIndexedReason(reason: DealIndexReason): reason is DealIndexedReason {
+  return INDEXED_REASONS.has(reason);
+}
+
+/**
+ * The indexing decision for one deal page. Age alone never excludes a deal: it only limits how
+ * long a deal can be indexed without any evidence beyond its own post. Duplicates are resolved
+ * across deals by the backend, which can turn an indexed reason into "duplicate".
+ */
+export function dealIndexability(
+  deal: DealSeoInput,
+  signals: DealIndexSignals = {},
+  now = Date.now(),
+): DealIndexReason {
+  if (deal.status === "FAKE") return "removed";
+  if (!deal.store?.trim() || isRedditDestination(deal.productUrl)) return "no-merchant";
+  if (!hasMeaningfulTitle(dealDisplayTitle(deal))) return "thin-title";
+
+  const history = hasUsefulPriceHistory(signals);
+  // A finished deal is still worth a visit when its page shows how the price moved.
+  if (deal.isActive === false || (deal.status && deal.status !== "ACTIVE")) return history ? "price-history" : "inactive";
+  const expiresAt = toTime(deal.expiresAt);
+  if (expiresAt !== null && expiresAt <= now) return history ? "price-history" : "expired";
+
+  if (signals.listing === "verified") return "verified-listing";
+  if (history) return "price-history";
+  if (signals.listing === "unavailable") return "listing-unavailable";
+
+  const createdAt = toTime(deal.createdAt);
+  if (createdAt !== null && now - createdAt <= UNVERIFIED_DEAL_INDEX_DAYS * DAY_MS) return "recent";
+  return "unverified";
+}
+
+export function isDealIndexable(deal: DealSeoInput, signals: DealIndexSignals = {}, now = Date.now()): boolean {
+  return isIndexedReason(dealIndexability(deal, signals, now));
 }
 
 export function formatDealPrice(value: string | number | null | undefined, currency = "INR"): string | null {

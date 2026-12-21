@@ -1,4 +1,11 @@
-import { getMerchantImageOverride, merchantImageSelect } from "../services/merchant-images/presentation";
+import { getMerchantImageOverride } from "../services/merchant-images/presentation";
+import {
+  dealIndexSelect,
+  decideDealIndexing,
+  decideFromSignals,
+  loadPriceHistorySummaries,
+  merchantCheckSelect,
+} from "../services/deal-indexing";
 import { Hono, type Context } from "hono";
 import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
@@ -9,9 +16,7 @@ import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
 import {
-  DEAL_INDEX_WINDOW_DAYS,
   dealDisplayTitle,
-  dealIndexability,
   dealMetaDescription,
   dealPageTitle,
   formatDealPrice,
@@ -214,9 +219,9 @@ async function renderAppDocument(head: DealHead, body: string) {
     .replace(ROOT_MARKER, () => `<div id="root">${body}</div>`);
 }
 
-// Upper bound for one sitemap file is 50,000 URLs; the indexing window keeps this far smaller.
-const sitemapLimit = 5_000;
-const DAY_MS = 86_400_000;
+// One sitemap file holds at most 50,000 URLs.
+const sitemapLimit = 50_000;
+const sitemapBatchSize = 2_000;
 
 const dealDocumentSelect = {
   id: true,
@@ -229,7 +234,7 @@ const dealDocumentSelect = {
   originalPrice: true,
   currency: true,
   imageUrl: true,
-  merchantImage: { select: merchantImageSelect },
+  merchantImage: { select: merchantCheckSelect },
   productUrl: true,
   region: true,
   status: true,
@@ -255,40 +260,38 @@ function presentDeal(row: NonNullable<DealDocumentRow>) {
   };
 }
 
-/** The last change shoppers can see: publication, or the later cleaned title. */
-function lastModified(row: { createdAt: Date; titleProcessedAt: Date | null }) {
-  return row.titleProcessedAt && row.titleProcessedAt > row.createdAt ? row.titleProcessedAt : row.createdAt;
-}
-
 dealPreview.get("/sitemap-deals.xml", async (c) => {
   try {
     const sitemap = await cacheGetOrSet("deals:sitemap", 60, async () => {
       const now = Date.now();
-      const deals = await prisma.deal.findMany({
-        where: {
-          isActive: true,
-          status: "ACTIVE",
-          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(now) } }],
-          store: { not: null },
-          createdAt: { gte: new Date(now - DEAL_INDEX_WINDOW_DAYS * DAY_MS) },
-        },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: sitemapLimit,
-        select: dealDocumentSelect,
-      });
+      const history = await loadPriceHistorySummaries();
       const seen = new Set<string>();
       const entries: string[] = [];
-      for (const row of deals) {
-        const deal = presentDeal(row);
-        // Only pages the deal document itself would offer for indexing.
-        if (dealIndexability(deal, now) !== "indexable") continue;
-        const merchantUrl = safeUrl(deal.productUrl);
-        if (!merchantUrl) continue;
-        const key = `${deal.region}:${normalizeWatchedProductUrl(merchantUrl) ?? merchantUrl}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const lastmod = lastModified(row).toISOString();
-        entries.push(`  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(deal.id)}</loc><lastmod>${lastmod}</lastmod></url>`);
+      let cursor: string | undefined;
+      // Newest first, so the newest page for a product holds its sitemap entry.
+      while (entries.length < sitemapLimit) {
+        const deals = await prisma.deal.findMany({
+          where: { status: { not: "FAKE" }, store: { not: null } },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: sitemapBatchSize,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          select: dealIndexSelect,
+        });
+        for (const row of deals) {
+          const decision = decideFromSignals(row, history.get(row.id), now);
+          // Only pages the deal document itself offers for indexing.
+          if (!decision.indexable) continue;
+          const merchantUrl = safeUrl(row.productUrl);
+          if (!merchantUrl) continue;
+          const key = `${row.region}:${normalizeWatchedProductUrl(merchantUrl) ?? merchantUrl}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const lastmod = decision.lastModified.toISOString();
+          entries.push(`  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(row.id)}</loc><lastmod>${lastmod}</lastmod></url>`);
+          if (entries.length >= sitemapLimit) break;
+        }
+        if (deals.length < sitemapBatchSize) break;
+        cursor = deals[deals.length - 1].id;
       }
       return [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -342,7 +345,7 @@ dealPreview.get("/deal/:id", async (c) => {
     const displayTitle = stripHtml(deal.title).trim() || dealDisplayTitle(deal);
     const description = dealMetaDescription(deal);
     const imageUrl = buildImageUrl(deal.imageUrl);
-    const indexability = dealIndexability(deal);
+    const indexing = await decideDealIndexing(row);
     const publishedAt = row.createdAt.toISOString();
     const head = {
       title: dealPageTitle(deal),
@@ -350,10 +353,10 @@ dealPreview.get("/deal/:id", async (c) => {
       canonicalUrl,
       imageUrl,
       publishedAt,
-      modifiedAt: lastModified(row).toISOString(),
-      noindex: indexability !== "indexable",
+      modifiedAt: indexing.lastModified.toISOString(),
+      noindex: !indexing.indexable,
     };
-    c.header("X-SaveKaro-Index", indexability);
+    c.header("X-SaveKaro-Index", indexing.reason);
 
     if (appDocument) {
       const currency = deal.currency || "INR";

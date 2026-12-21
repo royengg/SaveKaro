@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
+  UNVERIFIED_DEAL_INDEX_DAYS,
   dealIndexability,
   dealMetaDescription,
   dealPageTitle,
   hasMeaningfulTitle,
+  isDealIndexable,
+  isIndexedReason,
+  type DealIndexSignals,
   type DealSeoInput,
 } from "./deal-seo";
 import {
@@ -29,34 +33,86 @@ const deal = (overrides: Partial<DealSeoInput> = {}): DealSeoInput => ({
   ...overrides,
 });
 
+const DAY = 86_400_000;
+const daysOld = (days: number) => new Date(now - days * DAY);
+const verified: DealIndexSignals = { listing: "verified" };
+const tracked: DealIndexSignals = { priceHistory: { points: 4, distinctPrices: 3 } };
+
 describe("deal indexing policy", () => {
-  test("a recent merchant deal with a product name is indexable", () => {
-    expect(dealIndexability(deal(), now)).toBe("indexable");
+  test("a recent merchant deal with a product name is indexable while unverified", () => {
+    expect(dealIndexability(deal(), {}, now)).toBe("recent");
+    expect(dealIndexability(deal({ createdAt: daysOld(UNVERIFIED_DEAL_INDEX_DAYS - 1) }), {}, now)).toBe("recent");
   });
 
-  test("Search Console's '@137 🔥' example and generic roundup titles are not indexed", () => {
-    expect(dealIndexability(deal({ title: "@137 🔥" }), now)).toBe("thin-title");
-    expect(dealIndexability(deal({ title: "Deals for today" }), now)).toBe("thin-title");
-    expect(dealIndexability(deal({ title: "Top deals on amazon" }), now)).toBe("thin-title");
+  test("age alone never excludes a verified or price-tracked deal", () => {
+    for (const days of [31, 90, 180, 365]) {
+      expect(dealIndexability(deal({ createdAt: daysOld(days) }), verified, now)).toBe("verified-listing");
+      expect(dealIndexability(deal({ createdAt: daysOld(days) }), tracked, now)).toBe("price-history");
+    }
+  });
+
+  test("ACTIVE status and a valid-looking link are not enough for an old deal", () => {
+    expect(dealIndexability(deal({ createdAt: daysOld(31) }), {}, now)).toBe("unverified");
+    expect(dealIndexability(deal({ createdAt: daysOld(365) }), { listing: "unknown" }, now)).toBe("unverified");
+  });
+
+  test("bot checks and failed merchant checks do not expire a deal", () => {
+    // "unknown" covers bot checks, rate limits, timeouts and checks that never ran.
+    expect(dealIndexability(deal(), { listing: "unknown" }, now)).toBe("recent");
+    expect(dealIndexability(deal({ createdAt: daysOld(200) }), { listing: "unknown", ...tracked }, now))
+      .toBe("price-history");
+  });
+
+  test("a listing the store no longer shows is indexed only for its price history", () => {
+    expect(dealIndexability(deal(), { listing: "unavailable" }, now)).toBe("listing-unavailable");
+    expect(dealIndexability(deal({ createdAt: daysOld(120) }), { listing: "unavailable", ...tracked }, now))
+      .toBe("price-history");
+  });
+
+  test("price history counts only when the page shows a real trend", () => {
+    expect(dealIndexability(deal({ createdAt: daysOld(60) }), { priceHistory: { points: 2, distinctPrices: 2 } }, now))
+      .toBe("unverified");
+    expect(dealIndexability(deal({ createdAt: daysOld(60) }), { priceHistory: { points: 5, distinctPrices: 1 } }, now))
+      .toBe("unverified");
+    expect(dealIndexability(deal({ createdAt: daysOld(60) }), { priceHistory: { points: 3, distinctPrices: 2 } }, now))
+      .toBe("price-history");
+  });
+
+  test("expired and inactive deals stay indexed only with useful history", () => {
+    expect(dealIndexability(deal({ expiresAt: new Date(now - 1000) }), {}, now)).toBe("expired");
+    expect(dealIndexability(deal({ expiresAt: new Date(now - 1000) }), verified, now)).toBe("expired");
+    expect(dealIndexability(deal({ expiresAt: new Date(now - 1000) }), tracked, now)).toBe("price-history");
+    expect(dealIndexability(deal({ isActive: false }), {}, now)).toBe("inactive");
+    expect(dealIndexability(deal({ status: "EXPIRED" }), {}, now)).toBe("inactive");
+    expect(dealIndexability(deal({ status: "EXPIRED", createdAt: daysOld(400) }), tracked, now)).toBe("price-history");
+  });
+
+  test("removed deals are never indexed, whatever their history", () => {
+    expect(dealIndexability(deal({ status: "FAKE" }), { ...verified, ...tracked }, now)).toBe("removed");
+  });
+
+  test("recent low-quality deals are not indexed", () => {
+    expect(dealIndexability(deal({ title: "@137 🔥" }), {}, now)).toBe("thin-title");
+    expect(dealIndexability(deal({ title: "Deals for today" }), verified, now)).toBe("thin-title");
+    expect(dealIndexability(deal({ title: "Top deals on amazon" }), tracked, now)).toBe("thin-title");
     expect(hasMeaningfulTitle("Is this good at 155k.")).toBe(false);
   });
 
   test("a cleaned or verified listing title rescues a thin pasted title", () => {
-    expect(dealIndexability(deal({ title: "@137 🔥", cleanTitle: "Dishwashing Gloves Kitchen Cleaning" }), now))
-      .toBe("indexable");
+    expect(dealIndexability(deal({ title: "@137 🔥", cleanTitle: "Dishwashing Gloves Kitchen Cleaning" }), {}, now))
+      .toBe("recent");
   });
 
-  test("inactive, expired, removed and stale deals stay reachable but are not indexed", () => {
-    expect(dealIndexability(deal({ isActive: false }), now)).toBe("inactive");
-    expect(dealIndexability(deal({ status: "EXPIRED" }), now)).toBe("inactive");
-    expect(dealIndexability(deal({ expiresAt: new Date(now - 1000) }), now)).toBe("expired");
-    expect(dealIndexability(deal({ createdAt: new Date(now - 31 * 86_400_000) }), now)).toBe("stale");
-  });
-
-  test("Reddit discussions and storeless posts are not deal pages", () => {
-    expect(dealIndexability(deal({ productUrl: "https://www.reddit.com/r/deals/comments/abc/" }), now))
+  test("Reddit discussions and storeless posts are never deal pages", () => {
+    expect(dealIndexability(deal({ productUrl: "https://www.reddit.com/r/deals/comments/abc/" }), verified, now))
       .toBe("no-merchant");
-    expect(dealIndexability(deal({ store: null }), now)).toBe("no-merchant");
+    expect(dealIndexability(deal({ store: null }), tracked, now)).toBe("no-merchant");
+  });
+
+  test("the boolean helper agrees with the reasons", () => {
+    expect(isDealIndexable(deal({ createdAt: daysOld(90) }), verified, now)).toBe(true);
+    expect(isDealIndexable(deal({ createdAt: daysOld(90) }), {}, now)).toBe(false);
+    expect(isIndexedReason("duplicate")).toBe(false);
   });
 });
 
