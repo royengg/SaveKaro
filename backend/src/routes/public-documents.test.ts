@@ -6,7 +6,10 @@ const HOUR = 3_600_000;
 const decimal = (value: number) => ({ toString: () => value.toFixed(2), toJSON: () => value.toFixed(2) });
 
 type Row = Record<string, unknown> & { id: string };
+type HistoryRow = { dealId: string; price: number; createdAt: Date };
 let dealRows: Row[] = [];
+let historyRows: HistoryRow[] = [];
+let snapshotBuilds = 0;
 let failLookup = false;
 let templates: Record<string, string> = {};
 
@@ -41,15 +44,68 @@ function row(id: string, overrides: Record<string, unknown> = {}): Row {
   };
 }
 
+type Order = Record<string, "asc" | "desc">;
+function sortRows(rows: Row[], orderBy: Order | Order[] = []) {
+  const orders = [orderBy].flat();
+  return [...rows].sort((a, b) => {
+    for (const order of orders) {
+      const [field, direction] = Object.entries(order)[0];
+      const left = a[field] instanceof Date ? (a[field] as Date).getTime() : String(a[field]);
+      const right = b[field] instanceof Date ? (b[field] as Date).getTime() : String(b[field]);
+      if (left !== right) return (left < right ? -1 : 1) * (direction === "desc" ? -1 : 1);
+    }
+    return 0;
+  });
+}
+function countDeals(where: { status?: string | { not: string }; store?: null }) {
+  return dealRows.filter((deal) =>
+    (typeof where.status === "string" ? deal.status === where.status : deal.status !== where.status?.not) &&
+    (where.store !== null || deal.store == null)).length;
+}
+function historySummary(rows: HistoryRow[]) {
+  const prices = rows.map((entry) => entry.price);
+  return {
+    _count: { _all: rows.length },
+    _min: { price: rows.length ? decimal(Math.min(...prices)) : null },
+    _max: {
+      price: rows.length ? decimal(Math.max(...prices)) : null,
+      createdAt: rows.length ? new Date(Math.max(...rows.map((entry) => entry.createdAt.getTime()))) : null,
+    },
+  };
+}
+
 mock.module("../lib/prisma", () => ({
   default: {
     deal: {
+      count: async ({ where }: { where: { status?: string | { not: string }; store?: null } }) => {
+        if (where.status === "FAKE") snapshotBuilds += 1;
+        return countDeals(where);
+      },
       findUnique: async ({ where }: { where: { id: string } }) => {
         if (failLookup) throw new Error("database unavailable");
         return dealRows.find((deal) => deal.id === where.id) ?? null;
       },
-      findMany: async ({ where }: { where: { createdAt?: { gte: Date } } }) =>
-        dealRows.filter((deal) => !where.createdAt || (deal.createdAt as Date) >= where.createdAt.gte),
+      findMany: async ({ where = {}, orderBy, take, cursor, skip = 0 }: {
+        where?: { status?: { not: string }; store?: { not: null } };
+        orderBy?: Order | Order[];
+        take?: number;
+        cursor?: { id: string };
+        skip?: number;
+      }) => {
+        let rows = sortRows(dealRows.filter((deal) =>
+          (!where.status || deal.status !== where.status.not) && (!where.store || deal.store != null)), orderBy);
+        if (cursor) rows = rows.slice(rows.findIndex((deal) => deal.id === cursor.id));
+        return rows.slice(skip, take === undefined ? undefined : skip + take);
+      },
+    },
+    priceHistory: {
+      aggregate: async ({ where }: { where: { dealId: string } }) =>
+        historySummary(historyRows.filter((entry) => entry.dealId === where.dealId)),
+      groupBy: async () => {
+        const groups = Map.groupBy(historyRows, (entry) => entry.dealId);
+        return [...groups].filter(([, rows]) => rows.length > 1)
+          .map(([dealId, rows]) => ({ dealId, ...historySummary(rows) }));
+      },
     },
     category: { findMany: async () => [] },
   },
@@ -92,6 +148,7 @@ mock.module("./categories", () => ({
 }));
 
 const { default: dealPreview } = await import("./deal-preview");
+const { buildDealIndexSnapshot, forgetDealIndexSnapshot } = await import("../services/deal-indexing");
 const { default: publicPages } = await import("./public-pages");
 
 const appDocument = { headers: { "X-SaveKaro-Document": "app" } };
@@ -99,19 +156,64 @@ const dealLinks = (html: string) => new Set([...html.matchAll(/href="(\/deal\/[^
 const robots = (html: string) => html.match(/<meta name="robots" content="([^"]+)"/)?.[1] ?? null;
 const canonicals = (html: string) => [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map((match) => match[1]);
 
+const DAY = 24 * HOUR;
+const ago = (ms: number) => new Date(Date.now() - ms);
+/** The merchant-image worker's record after the store showed the product listing. */
+function listingShown(deal: Row, outcome = "image-discovered") {
+  const photo = outcome === "image-discovered";
+  return {
+    productUrl: deal.productUrl,
+    originalTitle: deal.title,
+    originalImage: deal.imageUrl,
+    imageUrl: photo ? "https://m.media-amazon.com/images/I/listing.jpg" : null,
+    listingTitle: photo ? deal.title : null,
+    validUntil: photo ? new Date(Date.now() + HOUR) : null,
+    outcome,
+  };
+}
+function checked(deal: Row, outcome: string) {
+  return { productUrl: deal.productUrl, originalTitle: deal.title, originalImage: deal.imageUrl,
+    imageUrl: null, listingTitle: null, validUntil: null, outcome };
+}
+function withCheck(deal: Row, check: (deal: Row) => Record<string, unknown>) {
+  deal.merchantImage = check(deal);
+  return deal;
+}
+function tracked(dealId: string, prices: number[], firstDaysAgo: number) {
+  prices.forEach((price, index) => historyRows.push({ dealId, price, createdAt: ago((firstDaysAgo - index * 5) * DAY) }));
+}
+
 beforeEach(() => {
+  forgetDealIndexSnapshot();
+  snapshotBuilds = 0;
   failLookup = false;
   templates = defaultTemplates();
+  historyRows = [];
   dealRows = [
     row("good"),
-    row("duplicate", { createdAt: new Date(Date.now() - 3 * HOUR) }),
+    row("duplicate", { createdAt: ago(3 * HOUR) }),
     row("thin", { title: "@137 🔥", description: "https://amzn.to/4vRWlqk", productUrl: "https://www.amazon.in/dp/B08ZDCRNZM" }),
-    row("stale", { createdAt: new Date(Date.now() - 45 * 24 * HOUR), productUrl: "https://www.amazon.in/dp/B0STALE000" }),
-    row("expired", { expiresAt: new Date(Date.now() - HOUR), productUrl: "https://www.amazon.in/dp/B0EXPIRED0" }),
+    row("old_unchecked", { createdAt: ago(45 * DAY), productUrl: "https://www.amazon.in/dp/B0STALE000" }),
+    withCheck(row("verified_90", { createdAt: ago(90 * DAY), productUrl: "https://www.amazon.in/dp/B0VERIFY90" }), listingShown),
+    withCheck(row("verified_180", { createdAt: ago(180 * DAY), productUrl: "https://www.amazon.in/dp/B0VERIF180" }), listingShown),
+    withCheck(row("verified_365", { createdAt: ago(365 * DAY), productUrl: "https://www.amazon.in/dp/B0VERIF365" }), listingShown),
+    withCheck(row("verified_no_photo", { createdAt: ago(120 * DAY), imageUrl: null, productUrl: "https://www.amazon.in/dp/B0NOPHOTO0" }),
+      (deal) => listingShown(deal, "gallery-image-unavailable")),
+    row("tracked_old", { createdAt: ago(200 * DAY), productUrl: "https://www.amazon.in/dp/B0TRACKED0" }),
+    row("expired", { expiresAt: ago(HOUR), productUrl: "https://www.amazon.in/dp/B0EXPIRED0" }),
+    row("expired_tracked", { expiresAt: ago(HOUR), createdAt: ago(300 * DAY), productUrl: "https://www.amazon.in/dp/B0EXPTRACK" }),
+    withCheck(row("blocked_recent", { createdAt: ago(5 * DAY), productUrl: "https://www.amazon.in/dp/B0BLOCKED1" }),
+      (deal) => checked(deal, "merchant-blocked")),
+    withCheck(row("blocked_old", { createdAt: ago(90 * DAY), productUrl: "https://www.amazon.in/dp/B0BLOCKED2" }),
+      (deal) => checked(deal, "merchant-blocked")),
+    withCheck(row("gone_recent", { createdAt: ago(5 * DAY), productUrl: "https://www.amazon.in/dp/B0GONE0001" }),
+      (deal) => checked(deal, "listing-unavailable")),
     row("reddit", { store: null, productUrl: "https://www.reddit.com/r/deals/comments/abc/" }),
     row("fake", { status: "FAKE", productUrl: "https://www.amazon.in/dp/B0FAKE0000" }),
   ];
   dealRows[1].productUrl = dealRows[0].productUrl;
+  tracked("tracked_old", [1999, 1799, 1899, 1699], 200);
+  tracked("expired_tracked", [999, 899, 949], 300);
 });
 
 describe("homepage document", () => {
@@ -153,6 +255,25 @@ describe("categories document", () => {
   });
 });
 
+const EXPECTED = {
+  good: { indexed: true, reason: "recent" },
+  // Same product as "good", posted an hour earlier.
+  duplicate: { indexed: false, reason: "duplicate" },
+  thin: { indexed: false, reason: "thin-title" },
+  old_unchecked: { indexed: false, reason: "unverified" },
+  verified_90: { indexed: true, reason: "verified-listing" },
+  verified_180: { indexed: true, reason: "verified-listing" },
+  verified_365: { indexed: true, reason: "verified-listing" },
+  verified_no_photo: { indexed: true, reason: "verified-listing" },
+  tracked_old: { indexed: true, reason: "price-history" },
+  expired: { indexed: false, reason: "expired" },
+  expired_tracked: { indexed: true, reason: "price-history" },
+  blocked_recent: { indexed: true, reason: "recent" },
+  blocked_old: { indexed: false, reason: "unverified" },
+  gone_recent: { indexed: false, reason: "listing-unavailable" },
+  reddit: { indexed: false, reason: "no-merchant" },
+} as const;
+
 describe("deal documents", () => {
   test("an indexable deal returns meaningful HTML with one canonical and valid JSON-LD", async () => {
     const response = await dealPreview.request("/deal/good", appDocument);
@@ -167,20 +288,42 @@ describe("deal documents", () => {
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/)![1]);
     expect(schema["@type"]).toBe("WebPage");
     expect(schema.url).toBe("https://savekaro.online/deal/good");
+    // SaveKaro does not sell the product, so no Offer, price or availability claims.
     expect(schema).not.toHaveProperty("offers");
-    expect(response.headers.get("x-savekaro-index")).toBe("indexable");
+    expect(JSON.stringify(schema)).not.toMatch(/availability|InStock|OutOfStock|aggregateRating|review/i);
+    expect(response.headers.get("x-savekaro-index")).toBe("recent");
   });
 
-  test("thin, stale, expired and Reddit-only deals stay available with noindex", async () => {
-    for (const [id, reason] of [["thin", "thin-title"], ["stale", "stale"], ["expired", "expired"], ["reddit", "no-merchant"]]) {
+  test("every deal page states the policy's decision, and every one is a real 200 page", async () => {
+    for (const [id, expected] of Object.entries(EXPECTED)) {
       const response = await dealPreview.request(`/deal/${id}`, appDocument);
       const html = await response.text();
-      expect(response.status).toBe(200);
-      expect(robots(html)).toBe("noindex, follow");
-      expect(response.headers.get("x-savekaro-index")).toBe(reason);
-      expect(html).not.toContain("application/ld+json");
-      expect(html).not.toContain('content="https://amzn.to');
+      expect(response.status, id).toBe(200);
+      expect(response.headers.get("x-savekaro-index"), id).toBe(expected.reason);
+      expect(robots(html), id).toBe(expected.indexed ? null : "noindex, follow");
+      expect(canonicals(html), id).toEqual([`https://savekaro.online/deal/${id}`]);
+      expect(html.includes("application/ld+json"), id).toBe(expected.indexed);
+      expect(html, id).toContain("<h1");
     }
+  });
+
+  test("old verified deals keep their age-independent metadata", async () => {
+    const html = await (await dealPreview.request("/deal/verified_365", appDocument)).text();
+    expect(html).toContain('"datePublished"');
+    expect(html).toContain("Livpure Zencool Personal Air Cooler 48L");
+  });
+
+  test("a verified deal without any photo is still indexed", async () => {
+    const html = await (await dealPreview.request("/deal/verified_no_photo", appDocument)).text();
+    expect(robots(html)).toBeNull();
+    expect(html).toContain("og-image.webp");
+  });
+
+  test("a page's last change includes its newest recorded price", async () => {
+    const html = await (await dealPreview.request("/deal/tracked_old", appDocument)).text();
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/)![1]);
+    const newest = Math.max(...historyRows.filter((entry) => entry.dealId === "tracked_old").map((entry) => entry.createdAt.getTime()));
+    expect(schema.dateModified).toBe(new Date(newest).toISOString());
   });
 
   test("missing deals are 404 and fake deals are 410, never an empty 200 shell", async () => {
@@ -189,6 +332,9 @@ describe("deal documents", () => {
     const missingHtml = await missing.text();
     expect(missingHtml).toContain("Deal not found");
     expect(canonicals(missingHtml)).toEqual([]);
+    for (const id of ["%3Cscript%3E", "a".repeat(300), "..%2F..%2Fetc"]) {
+      expect((await dealPreview.request(`/deal/${id}`, appDocument)).status, id).toBe(404);
+    }
     const removed = await dealPreview.request("/deal/fake", appDocument);
     expect(removed.status).toBe(410);
     expect(robots(await removed.text())).toContain("noindex");
@@ -202,14 +348,99 @@ describe("deal documents", () => {
   });
 });
 
+async function sitemapLocations() {
+  const xml = await (await dealPreview.request("/sitemap-deals.xml")).text();
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+}
+
+describe("duplicate deals", () => {
+  test("the newest current deal represents a product; tracking links are the same product", async () => {
+    dealRows.push(row("repost", {
+      createdAt: ago(HOUR),
+      productUrl: `${dealRows[0].productUrl}?tag=someone-21&utm_source=reddit`,
+    }));
+    const reasons = Object.fromEntries(await Promise.all(["repost", "good", "duplicate"].map(async (id) =>
+      [id, (await dealPreview.request(`/deal/${id}`, appDocument)).headers.get("x-savekaro-index")])));
+    expect(reasons).toEqual({ repost: "recent", good: "duplicate", duplicate: "duplicate" });
+    expect(await sitemapLocations()).toContain("https://savekaro.online/deal/repost");
+  });
+
+  test("a current offer represents a product before a newer finished one", async () => {
+    dealRows.push(row("expired_repost", {
+      createdAt: ago(10 * DAY),
+      expiresAt: ago(HOUR),
+      productUrl: dealRows.find((deal) => deal.id === "tracked_old")!.productUrl,
+    }));
+    tracked("expired_repost", [1499, 1399, 1449], 10);
+    const reason = async (id: string) => (await dealPreview.request(`/deal/${id}`, appDocument)).headers.get("x-savekaro-index");
+    expect(await reason("tracked_old")).toBe("price-history");
+    expect(await reason("expired_repost")).toBe("duplicate");
+  });
+
+  test("the same product in another region is a separate page", async () => {
+    dealRows.push(row("canada", { region: "CANADA", productUrl: dealRows[0].productUrl }));
+    expect((await dealPreview.request("/deal/canada", appDocument)).headers.get("x-savekaro-index")).toBe("recent");
+  });
+});
+
 describe("deal sitemap", () => {
   test("lists only indexable deals, once per product, with absolute URLs and lastmod", async () => {
     const response = await dealPreview.request("/sitemap-deals.xml");
     const xml = await response.text();
     expect(response.headers.get("content-type")).toContain("application/xml");
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
-    const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    expect(locations).toEqual(["https://savekaro.online/deal/good"]);
-    expect(xml).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}T[^<]+Z<\/lastmod>/);
+    const ids = (await sitemapLocations()).map((url) => url.replace("https://savekaro.online/deal/", "")).sort();
+    const indexed = Object.entries(EXPECTED).filter(([, expected]) => expected.indexed).map(([id]) => id).sort();
+    expect(ids).toEqual(indexed);
+    expect(ids).not.toContain("duplicate");
+    expect((xml.match(/<lastmod>\d{4}-\d{2}-\d{2}T[^<]+Z<\/lastmod>/g) || []).length).toBe(ids.length);
+  });
+
+  test("the snapshot counts every deal under exactly one reason", async () => {
+    const snapshot = await buildDealIndexSnapshot();
+    expect(snapshot.evaluated).toBe(dealRows.length);
+    const expected: Record<string, number> = { removed: 1 };
+    for (const { reason } of Object.values(EXPECTED)) expected[reason] = (expected[reason] ?? 0) + 1;
+    expect(snapshot.reasons).toEqual(expected);
+    expect(Object.values(snapshot.reasons).reduce((sum, value) => sum + (value ?? 0), 0)).toBe(dealRows.length);
+  });
+
+  test("pages reuse the snapshot; only the sitemap rebuilds it, and only when it is three hours old", async () => {
+    for (const id of ["good", "duplicate", "verified_90", "tracked_old"]) await dealPreview.request(`/deal/${id}`, appDocument);
+    await dealPreview.request("/sitemap-deals.xml");
+    expect(snapshotBuilds).toBe(1);
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 2 * HOUR;
+      await dealPreview.request("/sitemap-deals.xml");
+      await dealPreview.request("/deal/good", appDocument);
+      expect(snapshotBuilds).toBe(1);
+      Date.now = () => realNow() + 3 * HOUR + 60_000;
+      await dealPreview.request("/deal/good", appDocument);
+      expect(snapshotBuilds).toBe(1);
+      await dealPreview.request("/sitemap-deals.xml");
+      expect(snapshotBuilds).toBe(2);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test("no URL is both in the sitemap and noindex", async () => {
+    const listed = new Set(await sitemapLocations());
+    for (const deal of dealRows) {
+      const response = await dealPreview.request(`/deal/${deal.id}`, appDocument);
+      if (response.status !== 200) {
+        expect(listed.has(`https://savekaro.online/deal/${deal.id}`), deal.id).toBe(false);
+        continue;
+      }
+      const noindex = robots(await response.text()) !== null;
+      if (listed.has(`https://savekaro.online/deal/${deal.id}`)) expect(noindex, deal.id).toBe(false);
+    }
+  });
+
+  test("an expired deal's lastmod is its last real change, not the time of the request", async () => {
+    const xml = await (await dealPreview.request("/sitemap-deals.xml")).text();
+    const lastmod = xml.match(/deal\/expired_tracked<\/loc><lastmod>([^<]+)</)![1];
+    expect(Date.parse(lastmod)).toBeLessThan(Date.now() - 200 * DAY);
   });
 });

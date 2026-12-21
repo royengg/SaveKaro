@@ -29,7 +29,7 @@ import Header from "@/components/layout/Header";
 import AffiliateDisclosureNote from "@/components/legal/AffiliateDisclosureNote";
 import CommentsSection from "@/components/deals/CommentsSection";
 import { usePageMeta } from "@/hooks/usePageMeta";
-import { dealMetaDescription, dealPageTitle, isDealIndexable } from "@savekaro/content/deal-seo";
+import { dealMetaDescription, dealPageTitle } from "@savekaro/content/deal-seo";
 import { DealActionButtons } from "@/components/deals/DealActionButtons";
 import { DealDetailSidebar } from "@/components/deals/DealDetailSidebar";
 import { MobilePurchaseCta } from "@/components/deals/MobilePurchaseCta";
@@ -61,7 +61,8 @@ export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
   const { data: deal, isLoading, error } = useDeal(id || "");
   const { imageUrl, onImageError } = useDealImage(deal);
-  // Shared with the server-rendered document so both agree on metadata and indexing.
+  // Shared with the server-rendered document so both agree on metadata. Indexing needs merchant
+  // checks and price history, so the API sends the server's decision instead.
   const seoDeal = deal ?? null;
   usePageMeta({
     title: seoDeal ? dealPageTitle(seoDeal) : "Deal not found",
@@ -72,7 +73,7 @@ export default function DealDetail() {
     type: "article",
     image: deal?.imageUrl,
     enabled: !isLoading,
-    indexable: seoDeal ? isDealIndexable(seoDeal) : false,
+    indexable: seoDeal?.searchIndexable === true,
   });
   const { ref: secondaryContentRef, inView: shouldLoadSecondaryContent } =
     useInView({
