@@ -71,6 +71,10 @@ function historySummary(rows: HistoryRow[]) {
 mock.module("../lib/prisma", () => ({
   default: {
     deal: {
+      count: async ({ where }: { where: { status?: string | { not: string }; store?: null } }) =>
+        dealRows.filter((deal) =>
+          (typeof where.status === "string" ? deal.status === where.status : deal.status !== where.status?.not) &&
+          (where.store !== null || deal.store == null)).length,
       findUnique: async ({ where }: { where: { id: string } }) => {
         if (failLookup) throw new Error("database unavailable");
         return dealRows.find((deal) => deal.id === where.id) ?? null;
@@ -138,6 +142,7 @@ mock.module("./categories", () => ({
 }));
 
 const { default: dealPreview } = await import("./deal-preview");
+const { buildDealIndexSnapshot, forgetDealIndexSnapshot } = await import("../services/deal-indexing");
 const { default: publicPages } = await import("./public-pages");
 
 const appDocument = { headers: { "X-SaveKaro-Document": "app" } };
@@ -173,6 +178,7 @@ function tracked(dealId: string, prices: number[], firstDaysAgo: number) {
 }
 
 beforeEach(() => {
+  forgetDealIndexSnapshot();
   failLookup = false;
   templates = defaultTemplates();
   historyRows = [];
@@ -244,6 +250,8 @@ describe("categories document", () => {
 
 const EXPECTED = {
   good: { indexed: true, reason: "recent" },
+  // Same product as "good", posted an hour earlier.
+  duplicate: { indexed: false, reason: "duplicate" },
   thin: { indexed: false, reason: "thin-title" },
   old_unchecked: { indexed: false, reason: "unverified" },
   verified_90: { indexed: true, reason: "verified-listing" },
@@ -338,6 +346,36 @@ async function sitemapLocations() {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 }
 
+describe("duplicate deals", () => {
+  test("the newest current deal represents a product; tracking links are the same product", async () => {
+    dealRows.push(row("repost", {
+      createdAt: ago(HOUR),
+      productUrl: `${dealRows[0].productUrl}?tag=someone-21&utm_source=reddit`,
+    }));
+    const reasons = Object.fromEntries(await Promise.all(["repost", "good", "duplicate"].map(async (id) =>
+      [id, (await dealPreview.request(`/deal/${id}`, appDocument)).headers.get("x-savekaro-index")])));
+    expect(reasons).toEqual({ repost: "recent", good: "duplicate", duplicate: "duplicate" });
+    expect(await sitemapLocations()).toContain("https://savekaro.online/deal/repost");
+  });
+
+  test("a current offer represents a product before a newer finished one", async () => {
+    dealRows.push(row("expired_repost", {
+      createdAt: ago(10 * DAY),
+      expiresAt: ago(HOUR),
+      productUrl: dealRows.find((deal) => deal.id === "tracked_old")!.productUrl,
+    }));
+    tracked("expired_repost", [1499, 1399, 1449], 10);
+    const reason = async (id: string) => (await dealPreview.request(`/deal/${id}`, appDocument)).headers.get("x-savekaro-index");
+    expect(await reason("tracked_old")).toBe("price-history");
+    expect(await reason("expired_repost")).toBe("duplicate");
+  });
+
+  test("the same product in another region is a separate page", async () => {
+    dealRows.push(row("canada", { region: "CANADA", productUrl: dealRows[0].productUrl }));
+    expect((await dealPreview.request("/deal/canada", appDocument)).headers.get("x-savekaro-index")).toBe("recent");
+  });
+});
+
 describe("deal sitemap", () => {
   test("lists only indexable deals, once per product, with absolute URLs and lastmod", async () => {
     const response = await dealPreview.request("/sitemap-deals.xml");
@@ -349,6 +387,15 @@ describe("deal sitemap", () => {
     expect(ids).toEqual(indexed);
     expect(ids).not.toContain("duplicate");
     expect((xml.match(/<lastmod>\d{4}-\d{2}-\d{2}T[^<]+Z<\/lastmod>/g) || []).length).toBe(ids.length);
+  });
+
+  test("the snapshot counts every deal under exactly one reason", async () => {
+    const snapshot = await buildDealIndexSnapshot();
+    expect(snapshot.evaluated).toBe(dealRows.length);
+    const expected: Record<string, number> = { removed: 1 };
+    for (const { reason } of Object.values(EXPECTED)) expected[reason] = (expected[reason] ?? 0) + 1;
+    expect(snapshot.reasons).toEqual(expected);
+    expect(Object.values(snapshot.reasons).reduce((sum, value) => sum + (value ?? 0), 0)).toBe(dealRows.length);
   });
 
   test("no URL is both in the sitemap and noindex", async () => {

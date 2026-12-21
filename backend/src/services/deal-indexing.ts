@@ -1,4 +1,7 @@
 import prisma from "../lib/prisma";
+import { cacheGetOrSet } from "../lib/cache";
+import logger from "../lib/logger";
+import { normalizeWatchedProductUrl } from "../lib/price-alert-watch";
 import { getMerchantImageOverride, merchantImageSelect } from "./merchant-images/presentation";
 import {
   dealIndexability,
@@ -157,8 +160,202 @@ export function decideFromSignals(
   return { reason, indexable: isIndexedReason(reason), lastModified: lastModified(row, history) };
 }
 
-/** The decision for one deal page, as its document and the deal API state it. */
+/** How long a deal page waits for a first snapshot before deciding without duplicate data. */
+const PAGE_SNAPSHOT_WAIT_MS = 1_500;
+
+/**
+ * The decision for one deal page, as its document and the deal API state it. An indexable deal
+ * that is not its product's chosen page in the site-wide snapshot is a duplicate. A deal newer than
+ * the snapshot is a duplicate when another deal already represents its product, until the next
+ * snapshot reconsiders the group.
+ */
 export async function decideDealIndexing(row: IndexableDealRow, now = Date.now()): Promise<DealIndexDecision> {
   const history = await loadPriceHistorySummary(row.id);
-  return decideFromSignals(row, history, now);
+  const decision = decideFromSignals(row, history, now);
+  if (!decision.indexable) return decision;
+  const key = duplicateKey(row);
+  const snapshot = key ? await getDealIndexSnapshot({ waitMs: PAGE_SNAPSHOT_WAIT_MS }) : null;
+  const primary = key && snapshot?.primaries[key];
+  return primary && primary !== row.id ? { ...decision, reason: "duplicate", indexable: false } : decision;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The site-wide index: every deal decided once, with one page chosen per product.
+
+export interface DealIndexEntry {
+  id: string;
+  lastmod: string;
+}
+
+export interface DealIndexSnapshot {
+  builtAt: number;
+  /** Deals evaluated, including removed and storeless ones. */
+  evaluated: number;
+  /** Indexable deal pages, one per product and region, most recently changed first. */
+  entries: DealIndexEntry[];
+  /** For each product and region with an indexable deal, the deal page that represents it. */
+  primaries: Record<string, string>;
+  /** How many deals each reason covers. Duplicates are counted only as "duplicate". */
+  reasons: Partial<Record<DealIndexReason, number>>;
+}
+
+/** Rebuilt at most this often; a sitemap is fetched far less often than that. */
+export const DEAL_INDEX_TTL_SECONDS = 60 * 60;
+// Deals are judged as they will be when the snapshot is about to be replaced, so a deal that
+// expires or ages out before then is already off the sitemap.
+const DEAL_INDEX_HORIZON_MS = 2 * DEAL_INDEX_TTL_SECONDS * 1000;
+// Parsed copy kept in this process between reads of the shared cache.
+const DEAL_INDEX_MEMO_MS = 5 * 60 * 1000;
+const DEAL_INDEX_CACHE_KEY = "seo:deal-index:v1";
+const DEAL_INDEX_BATCH = 2_000;
+/** One sitemap file holds at most 50,000 URLs. */
+export const DEAL_SITEMAP_LIMIT = 50_000;
+
+/** Deals for the same product in the same region compete for one search result. */
+export function duplicateKey(deal: { region: string; productUrl: string }): string | null {
+  const normalized = normalizeWatchedProductUrl(deal.productUrl);
+  return normalized ? `${deal.region}:${normalized}` : null;
+}
+
+interface Candidate {
+  id: string;
+  key: string | null;
+  reason: DealIndexReason;
+  lastModified: number;
+  current: boolean;
+  createdAt: number;
+}
+
+/**
+ * The page that represents a product: a current offer before a finished one, then the newest,
+ * whose price is the latest a shopper can act on.
+ */
+export function comparePrimary(left: Candidate, right: Candidate): number {
+  return Number(right.current) - Number(left.current) ||
+    right.createdAt - left.createdAt ||
+    (left.id < right.id ? 1 : left.id > right.id ? -1 : 0);
+}
+
+export async function buildDealIndexSnapshot(now = Date.now()): Promise<DealIndexSnapshot> {
+  const judgedAt = now + DEAL_INDEX_HORIZON_MS;
+  const [history, removed, storeless] = await Promise.all([
+    loadPriceHistorySummaries(),
+    prisma.deal.count({ where: { status: "FAKE" } }),
+    prisma.deal.count({ where: { status: { not: "FAKE" }, store: null } }),
+  ]);
+  const reasons: Partial<Record<DealIndexReason, number>> = {};
+  const count = (reason: DealIndexReason, by = 1) => { reasons[reason] = (reasons[reason] ?? 0) + by; };
+  if (removed) count("removed", removed);
+  if (storeless) count("no-merchant", storeless);
+  let evaluated = removed + storeless;
+
+  const candidates: Candidate[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const rows = await prisma.deal.findMany({
+      where: { status: { not: "FAKE" }, store: { not: null } },
+      orderBy: { id: "asc" },
+      take: DEAL_INDEX_BATCH,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: dealIndexSelect,
+    });
+    for (const row of rows) {
+      const decision = decideFromSignals(row, history.get(row.id), judgedAt);
+      count(decision.reason);
+      if (!decision.indexable) continue;
+      candidates.push({
+        id: row.id,
+        key: duplicateKey(row),
+        reason: decision.reason,
+        lastModified: decision.lastModified.getTime(),
+        current: row.isActive && row.status === "ACTIVE" && !(row.expiresAt && row.expiresAt.getTime() <= judgedAt),
+        createdAt: row.createdAt.getTime(),
+      });
+    }
+    evaluated += rows.length;
+    if (rows.length < DEAL_INDEX_BATCH) break;
+    cursor = rows[rows.length - 1].id;
+  }
+
+  const primaries: Record<string, string> = {};
+  const entries: Candidate[] = [];
+  for (const candidate of [...candidates].sort(comparePrimary)) {
+    if (candidate.key && primaries[candidate.key]) {
+      count(candidate.reason, -1);
+      count("duplicate");
+      continue;
+    }
+    if (candidate.key) primaries[candidate.key] = candidate.id;
+    entries.push(candidate);
+  }
+  entries.sort((left, right) => right.lastModified - left.lastModified || (left.id < right.id ? -1 : 1));
+  if (entries.length > DEAL_SITEMAP_LIMIT) {
+    logger.warn({ indexable: entries.length }, "More indexable deals than one sitemap file holds; listing the most recently changed");
+  }
+
+  return {
+    builtAt: now,
+    evaluated,
+    entries: entries.slice(0, DEAL_SITEMAP_LIMIT).map((entry) => ({
+      id: entry.id,
+      lastmod: new Date(entry.lastModified).toISOString(),
+    })),
+    primaries,
+    reasons,
+  };
+}
+
+let memo: { snapshot: DealIndexSnapshot; refreshAfter: number } | null = null;
+let refreshing: Promise<DealIndexSnapshot> | null = null;
+
+function refreshSnapshot(): Promise<DealIndexSnapshot> {
+  refreshing ??= cacheGetOrSet(DEAL_INDEX_CACHE_KEY, DEAL_INDEX_TTL_SECONDS, async () => {
+    const started = Date.now();
+    const snapshot = await buildDealIndexSnapshot(started);
+    logger.info({
+      evaluated: snapshot.evaluated,
+      indexable: snapshot.entries.length,
+      reasons: snapshot.reasons,
+      ms: Date.now() - started,
+    }, "Built the deal search index");
+    return snapshot;
+  }).then((snapshot) => {
+    memo = { snapshot, refreshAfter: Date.now() + DEAL_INDEX_MEMO_MS };
+    return snapshot;
+  }).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+/**
+ * The current snapshot. A stale copy is returned at once while a fresh one loads. Without any copy
+ * the call waits for one, for at most waitMs when given, and then returns null.
+ */
+export async function getDealIndexSnapshot({ waitMs }: { waitMs?: number } = {}): Promise<DealIndexSnapshot | null> {
+  if (memo) {
+    if (memo.refreshAfter <= Date.now()) {
+      refreshSnapshot().catch((error) => logger.warn({ error }, "Could not refresh the deal search index"));
+    }
+    return memo.snapshot;
+  }
+  const loading = refreshSnapshot();
+  if (waitMs === undefined) return loading;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      loading,
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), waitMs); }),
+    ]);
+  } catch (error) {
+    logger.warn({ error }, "Could not load the deal search index");
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** For tests: forget the parsed snapshot so the next read loads a new one. */
+export function forgetDealIndexSnapshot() {
+  memo = null;
 }

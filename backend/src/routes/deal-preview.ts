@@ -1,17 +1,9 @@
 import { getMerchantImageOverride } from "../services/merchant-images/presentation";
-import {
-  dealIndexSelect,
-  decideDealIndexing,
-  decideFromSignals,
-  loadPriceHistorySummaries,
-  merchantCheckSelect,
-} from "../services/deal-indexing";
+import { decideDealIndexing, getDealIndexSnapshot, merchantCheckSelect } from "../services/deal-indexing";
 import { Hono, type Context } from "hono";
 import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
 import { stripHtml } from "../lib/sanitize";
-import { cacheGetOrSet } from "../lib/cache";
-import { normalizeWatchedProductUrl } from "../lib/price-alert-watch";
 import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
@@ -219,10 +211,6 @@ async function renderAppDocument(head: DealHead, body: string) {
     .replace(ROOT_MARKER, () => `<div id="root">${body}</div>`);
 }
 
-// One sitemap file holds at most 50,000 URLs.
-const sitemapLimit = 50_000;
-const sitemapBatchSize = 2_000;
-
 const dealDocumentSelect = {
   id: true,
   title: true,
@@ -262,46 +250,18 @@ function presentDeal(row: NonNullable<DealDocumentRow>) {
 
 dealPreview.get("/sitemap-deals.xml", async (c) => {
   try {
-    const sitemap = await cacheGetOrSet("deals:sitemap", 60, async () => {
-      const now = Date.now();
-      const history = await loadPriceHistorySummaries();
-      const seen = new Set<string>();
-      const entries: string[] = [];
-      let cursor: string | undefined;
-      // Newest first, so the newest page for a product holds its sitemap entry.
-      while (entries.length < sitemapLimit) {
-        const deals = await prisma.deal.findMany({
-          where: { status: { not: "FAKE" }, store: { not: null } },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          take: sitemapBatchSize,
-          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-          select: dealIndexSelect,
-        });
-        for (const row of deals) {
-          const decision = decideFromSignals(row, history.get(row.id), now);
-          // Only pages the deal document itself offers for indexing.
-          if (!decision.indexable) continue;
-          const merchantUrl = safeUrl(row.productUrl);
-          if (!merchantUrl) continue;
-          const key = `${row.region}:${normalizeWatchedProductUrl(merchantUrl) ?? merchantUrl}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          const lastmod = decision.lastModified.toISOString();
-          entries.push(`  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(row.id)}</loc><lastmod>${lastmod}</lastmod></url>`);
-          if (entries.length >= sitemapLimit) break;
-        }
-        if (deals.length < sitemapBatchSize) break;
-        cursor = deals[deals.length - 1].id;
-      }
-      return [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        ...entries,
-        "</urlset>",
-        "",
-      ].join("\n");
-    });
-    c.header("Cache-Control", "public, max-age=60");
+    // The same snapshot decides which deal pages are duplicates, so a listed page is never noindex.
+    const snapshot = await getDealIndexSnapshot();
+    if (!snapshot) throw new Error("The deal search index is unavailable");
+    const sitemap = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...snapshot.entries.map((entry) =>
+        `  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(entry.id)}</loc><lastmod>${entry.lastmod}</lastmod></url>`),
+      "</urlset>",
+      "",
+    ].join("\n");
+    c.header("Cache-Control", "public, max-age=300");
     return c.body(sitemap, 200, { "Content-Type": "application/xml; charset=UTF-8" });
   } catch (error) {
     logger.warn({ error }, "Could not generate the public deals sitemap");
