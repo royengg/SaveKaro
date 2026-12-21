@@ -15,30 +15,6 @@ async function fulfillWithoutRedirects(route, requirePhoto = false) {
   }
 }
 
-// Amazon's "Continue shopping" page is a form with its answer already filled in.
-// Submit only that form. Pages that ask a visitor to type characters stay blocked.
-const AMAZON_CONTINUE_PATH = /^\/errors(?:_page)?\/validateCaptcha$/;
-// Keep each Amazon store's session cookie so later visits don't hit the page again.
-const storeCookies = new Map();
-
-async function continueAmazonCheck(context, page, store) {
-  if (!store.host.startsWith("www.amazon.")) return false;
-  const action = await page.evaluate(() => {
-    const form = document.querySelector('form[action*="validateCaptcha"]');
-    if (!form || document.querySelector('#captchacharacters, img[src*="captcha" i]') ||
-        [...form.querySelectorAll("input")].some((input) => input.type !== "hidden")) {
-      return null;
-    }
-    const target = new URL(form.getAttribute("action"), location.href);
-    for (const [name, value] of new FormData(form)) target.searchParams.append(name, String(value));
-    return target.href;
-  }).catch(() => null);
-  const target = action && publicHttps(action);
-  if (!target || target.hostname !== store.host || !AMAZON_CONTINUE_PATH.test(target.pathname)) return false;
-  const response = await context.request.get(target.href, { maxRedirects: 0, timeout: 6500, failOnStatusCode: false });
-  return response.status() < 400;
-}
-
 export async function discoverMerchantImage(browser, target, deal, { screenshot = false } = {}) {
   const { store, url, id } = target;
   const context = await browser.newContext({
@@ -47,7 +23,6 @@ export async function discoverMerchantImage(browser, target, deal, { screenshot 
     acceptDownloads: false,
     locale: deal.region === "INDIA" ? "en-IN" : "en-CA",
   });
-  if (storeCookies.has(store.host)) await context.addCookies(storeCookies.get(store.host));
 
   try {
     await context.routeWebSocket("**/*", (route) => route.close());
@@ -68,10 +43,7 @@ export async function discoverMerchantImage(browser, target, deal, { screenshot 
       await fulfillWithoutRedirects(route);
     });
 
-    let response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 14_000 });
-    if (await continueAmazonCheck(context, page, store)) {
-      response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 14_000 });
-    }
+    const response = await page.goto(url.href, { waitUntil: "domcontentloaded", timeout: 14_000 });
     if ([403, 429].includes(response?.status())) {
       return { reason: `merchant-http-${response.status()}`, blocked: true };
     }
@@ -89,10 +61,6 @@ export async function discoverMerchantImage(browser, target, deal, { screenshot 
         reason: "product-heading-unavailable",
         blocked: /access denied|site maintenance|robot check|just a moment|captcha|^amazon\.in$/i.test(pageTitle),
       };
-    }
-
-    if (store.host.startsWith("www.amazon.")) {
-      storeCookies.set(store.host, await context.cookies(`https://${store.host}/`));
     }
 
     // Accept the tagged, single product image or the retailer's product gallery.

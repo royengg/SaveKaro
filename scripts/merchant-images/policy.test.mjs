@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { classifyDealDestination, classifyDestination, displayTitle, sameDeal } from "./policy.mjs";
+import { discoverMerchantImage } from "../../backend/src/services/merchant-images/browser.mjs";
 
 test("eligibility follows the stored root and accepts exact product routes", () => {
   assert.equal(classifyDestination("https://old.reddit.com/r/deals/comments/123").reason, "reddit-root");
@@ -34,4 +35,52 @@ test("a roundup keeps its original even when the stored URL points to one item",
   assert.equal(classifyDealDestination({ title: "Today's Best Discounts | Megathread", productUrl }).reason, "deal-roundup");
   assert.equal(classifyDealDestination({ title: "All deals: Top Rated Picks", productUrl }).reason, "deal-roundup");
   assert.equal(classifyDealDestination({ title: "Motomax Helmet and Visor Cleaner", productUrl }).id, "b0cfy3jpvm");
+});
+
+test("Amazon India uses the product gallery and stops on blocked responses", async () => {
+  const deal = {
+    productUrl: "https://www.amazon.in/dp/B0CFY3JPVM",
+    imageUrl: "https://preview.redd.it/original.jpg",
+    region: "INDIA",
+  };
+  const target = classifyDestination(deal.productUrl);
+  const photo = "https://m.media-amazon.com/images/I/example.jpg";
+  for (const status of [200, 403, 429]) {
+    let visits = 0;
+    let closed = false;
+    const listing = {
+      goto: async () => {
+        visits++;
+        return { status: () => status, ok: () => status === 200 };
+      },
+      url: () => deal.productUrl,
+      locator: () => ({ first: () => ({ textContent: async () => "Example Amazon product" }) }),
+      evaluate: async () => ["https://example.org/other.jpg", photo],
+    };
+    const gallery = {
+      route: async () => {},
+      setContent: async () => {},
+      locator: () => ({ evaluate: async () => ({ width: 640, height: 480 }) }),
+    };
+    const pages = [listing, gallery];
+    const browser = {
+      newContext: async () => ({
+        routeWebSocket: async () => {},
+        route: async () => {},
+        newPage: async () => pages.shift(),
+        close: async () => { closed = true; },
+      }),
+    };
+    const result = await discoverMerchantImage(browser, target, deal);
+    assert.equal(visits, 1);
+    assert.equal(closed, true);
+    if (status === 200) {
+      assert.equal(result.reason, "image-discovered");
+      assert.equal(result.sourceImage, photo);
+    } else {
+      assert.equal(result.blocked, true);
+      assert.equal(result.sourceImage, undefined);
+      assert.equal(pages.length, 1);
+    }
+  }
 });
