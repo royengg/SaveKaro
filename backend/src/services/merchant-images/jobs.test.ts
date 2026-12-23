@@ -11,6 +11,7 @@ type Row = {
     title: string;
     imageUrl: string | null;
     region: "INDIA";
+    storeKey?: string;
     isActive: boolean;
     expiresAt: Date | null;
   };
@@ -29,10 +30,14 @@ mock.module("../../lib/prisma", () => ({
     dealMerchantImage: {
       async findFirst({ where }: { where: {
         nextAttemptAt: { lte: Date };
-        outcome: null | string | { not: string };
+        outcome?: null | string | { not: string };
+        imageUrl?: { not: null };
+        deal?: { OR: [{ storeKey: null }, { storeKey: { notIn: string[] } }] };
       } }) {
         const due = rows.filter((row) => {
           if (!row.nextAttemptAt || row.nextAttemptAt > where.nextAttemptAt.lte) return false;
+          if (row.deal.storeKey && where.deal?.OR[1].storeKey.notIn.includes(row.deal.storeKey)) return false;
+          if (where.imageUrl) return !!row.imageUrl;
           if (where.outcome && typeof where.outcome === "object") {
             return row.outcome !== null && row.outcome !== where.outcome.not;
           }
@@ -147,7 +152,7 @@ test("reserves turns for overdue retries and backfill even with continuous fresh
     return { reason: "gallery-image-unavailable" };
   }, { storeVisitGapMs: 0 });
   for (let i = 0; i < 6; i++) await process();
-  expect(visited).toEqual(["fresh", "merchant-blocked", "fresh", "backfill-pending", "fresh", "merchant-blocked"]);
+  expect(visited).toEqual(["fresh", "fresh", "backfill-pending", "fresh", "merchant-blocked", "backfill-pending"]);
 });
 
 test("a blocked store delays a due retry without spending its attempt or losing its priority", async () => {
@@ -169,4 +174,40 @@ test("a short-link job snapshots the original affiliate URL and preserves the Re
   expect(row).toMatchObject({
     productUrl: row.deal.productUrl, originalImage: row.deal.imageUrl, imageUrl: null, outcome: "invalid-product-page",
   });
+});
+
+test("renews six hours early and preserves the replacement across failed refreshes", async () => {
+  const row = amazonDeal("1");
+  rows = [row];
+  const sourceImage = "https://m.media-amazon.com/images/I/61QZUhs5IpL.jpg";
+  const listingTitle = "Motomax Helmet and Visor Cleaner Foam, 200ml";
+  await createMerchantImageProcessor(async () => ({ reason: "image-discovered", sourceImage, listingTitle }))();
+  const validUntil = (row as Row & { validUntil: Date }).validUntil;
+  expect(validUntil.getTime() - row.nextAttemptAt!.getTime()).toBe(6 * 3600000);
+  for (const attempts of [0, 2]) {
+    row.nextAttemptAt = new Date(0);
+    row.attempts = attempts;
+    await createMerchantImageProcessor(async () => ({ reason: "timeout", retryable: true }))();
+    expect(row).toMatchObject({ imageUrl: sourceImage, listingTitle, validUntil, originalImage: row.deal.imageUrl });
+    expect(row.nextAttemptAt!.getTime()).toBeGreaterThan(Date.now());
+  }
+});
+
+test("a paused merchant does not stall other stores or rewrite their queue", async () => {
+  rows = [amazonDeal("1"), amazonDeal("2"), amazonDeal("3")];
+  for (const row of rows) row.deal.storeKey = "amazon";
+  rows[2].deal.storeKey = "myntra";
+  rows[2].deal.productUrl = "https://myntr.it/example";
+  rows[2].outcome = "backfill-pending";
+  const pendingTime = rows[1].nextAttemptAt;
+  const visits: string[] = [];
+  const run = createMerchantImageProcessor(async (_, deal) => {
+    visits.push(deal.storeKey!);
+    return { reason: "merchant-maintenance", blocked: true };
+  });
+  await run();
+  await run();
+  expect(visits).toEqual(["amazon", "myntra"]);
+  expect(rows[1].nextAttemptAt).toEqual(pendingTime);
+  expect(rows[1].attempts).toBe(0);
 });
