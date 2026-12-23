@@ -19,14 +19,13 @@ const legacyUmamiEnabled =
   import.meta.env.VITE_UMAMI_ENABLED?.toLowerCase() !== "false";
 const UMAMI_SCRIPT_URL =
   import.meta.env.VITE_UMAMI_SCRIPT_URL?.trim() ||
-  "https://umami.cooldash.xyz/script.js";
+  "https://cloud.umami.is/script.js";
 const UMAMI_WEBSITE_ID =
-  import.meta.env.VITE_UMAMI_WEBSITE_ID?.trim() ||
-  "d74b89a0-1e26-40bd-b27a-25b04103a8e3";
+  import.meta.env.VITE_UMAMI_WEBSITE_ID?.trim() || "";
 
-export const isAnalyticsConfigured = Boolean(
-  isExplicitlyEnabled && POSTHOG_TOKEN,
-);
+const posthogConfigured = Boolean(isExplicitlyEnabled && POSTHOG_TOKEN);
+export const isAnalyticsConfigured =
+  posthogConfigured || Boolean(legacyUmamiEnabled && UMAMI_WEBSITE_ID);
 export const isAnalyticsConsentRequired = consentRequired;
 
 export type AnalyticsConsent = "granted" | "denied" | "pending";
@@ -68,7 +67,6 @@ function readLegacyPostHogConsent(): AnalyticsConsent {
 }
 
 function readStoredConsent(): AnalyticsConsent {
-  if (!consentRequired) return "granted";
   try {
     const stored = window.localStorage.getItem(CONSENT_STORAGE_KEY);
     if (stored === "granted" || stored === "denied") return stored;
@@ -78,7 +76,7 @@ function readStoredConsent(): AnalyticsConsent {
 
   const legacyConsent = readLegacyPostHogConsent();
   if (legacyConsent !== "pending") storeConsent(legacyConsent);
-  return legacyConsent;
+  return legacyConsent === "pending" && !consentRequired ? "granted" : legacyConsent;
 }
 
 function storeConsent(consent: Exclude<AnalyticsConsent, "pending">) {
@@ -100,6 +98,7 @@ function enableLegacyUmami() {
   if (document.getElementById("savekaro-umami")) return;
 
   const load = () => {
+    if (readStoredConsent() !== "granted") return;
     if (document.getElementById("savekaro-umami")) return;
     const script = document.createElement("script");
     script.id = "savekaro-umami";
@@ -152,7 +151,7 @@ export function getRouteName(pathname: string): string {
 async function loadAnalyticsClient(): Promise<PostHog | null> {
   if (
     !initialized ||
-    !isAnalyticsConfigured ||
+    !posthogConfigured ||
     !POSTHOG_TOKEN ||
     readStoredConsent() !== "granted"
   ) {
@@ -246,6 +245,7 @@ export function initializeAnalytics() {
   }
 
   enableLegacyUmami();
+  if (!posthogConfigured) return;
   const schedule = window.requestIdleCallback
     ? (callback: () => void) =>
         window.requestIdleCallback(callback, { timeout: 2_000 })
