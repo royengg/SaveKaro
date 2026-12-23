@@ -7,6 +7,9 @@ const MAX_ATTEMPTS = 3;
 const LEASE_MS = 120_000;
 const RETRY_MS = 120_000;
 const LINK_LIFETIME_MS = 23 * 60 * 60 * 1000;
+// Renew while the old URL can still be served. Never extend validity without discovery.
+const REFRESH_LEAD_MS = 6 * 60 * 60 * 1000;
+const RECOVERY_MS = 4 * 60 * 60 * 1000;
 const BLOCKED_PAUSE_MS = 30 * 60 * 1000;
 const MAX_BLOCKED_PAUSE_MS = 12 * 60 * 60 * 1000;
 // Bot checks are usually temporary, so blocked pages get more, slower retries than other failures.
@@ -20,6 +23,7 @@ const dealSelect = {
   title: true,
   imageUrl: true,
   region: true,
+  storeKey: true,
   isActive: true,
   expiresAt: true,
 } as const;
@@ -33,18 +37,26 @@ export function blockedRetryDelay(attempts: number): number {
 
 // Weighted turns keep fresh deals responsive and reserve capacity for both
 // retries (including daily refreshes) and historical jobs under sustained load.
-const turns = ["fresh", "retry", "fresh", "backfill", "fresh", "retry"] as const;
+const turns = ["fresh", "refresh", "backfill", "fresh", "retry", "backfill"] as const;
 const queues = {
   fresh: { outcome: null },
+  refresh: { imageUrl: { not: null } },
   retry: { outcome: { not: "backfill-pending" } },
   backfill: { outcome: "backfill-pending" },
 } satisfies Record<typeof turns[number], Prisma.DealMerchantImageWhereInput>;
 
-async function nextDue(now: Date, turn: number) {
+async function nextDue(now: Date, turn: number, cooling: string[]) {
   const priority = new Set([turns[turn], "fresh", "retry", "backfill"] as const);
   for (const queue of priority) {
     const row = await prisma.dealMerchantImage.findFirst({
-      where: { ...queues[queue], nextAttemptAt: { lte: now } },
+      where: {
+        ...queues[queue], nextAttemptAt: { lte: now },
+        // Skip cooling stores in the query instead of leasing and rewriting
+        // hundreds of jobs for the same paused merchant.
+        ...(cooling.length ? { deal: { OR: [
+          { storeKey: null }, { storeKey: { notIn: cooling } },
+        ] } } : {}),
+      },
       orderBy: [{ nextAttemptAt: "asc" }, { dealId: "asc" }],
       include: { deal: { select: dealSelect } },
     });
@@ -54,12 +66,16 @@ async function nextDue(now: Date, turn: number) {
 
 export function createMerchantImageProcessor(discover: Discovery, { storeVisitGapMs = STORE_VISIT_GAP_MS } = {}) {
   let turn = 0;
+  const coolingStores = new Map<string, number>();
   const blockedUntil = new Map<string, number>();
   const lastStoreVisit = new Map<string, number>();
 
   return async function processNextMerchantImage(): Promise<boolean> {
     const now = new Date();
-    const pending = await nextDue(now, turn);
+    for (const [key, until] of coolingStores) {
+      if (until <= now.getTime()) coolingStores.delete(key);
+    }
+    const pending = await nextDue(now, turn, [...coolingStores.keys()]);
     if (!pending) return false;
 
     const { dealId, deal } = pending;
@@ -100,13 +116,16 @@ export function createMerchantImageProcessor(discover: Discovery, { storeVisitGa
       }
 
       lastStoreVisit.set(target.host, now.getTime());
+      if (deal.storeKey) coolingStores.set(deal.storeKey, now.getTime() + storeVisitGapMs);
       try {
         result = await discover(target, deal);
       } catch {
         result = { reason: "merchant-fetch-unavailable", retryable: true };
       }
       if (result.blocked) {
-        blockedUntil.set(target.host, Date.now() + BLOCKED_PAUSE_MS);
+        const until = Date.now() + BLOCKED_PAUSE_MS;
+        blockedUntil.set(target.host, until);
+        if (deal.storeKey) coolingStores.set(deal.storeKey, until);
       }
     }
 
@@ -124,15 +143,26 @@ export function createMerchantImageProcessor(discover: Discovery, { storeVisitGa
     const discovered = result.reason === "image-discovered" && result.sourceImage && result.listingTitle;
     const completedAt = Date.now();
     const validUntil = discovered ? new Date(completedAt + LINK_LIFETIME_MS) : null;
+    const keep = !discovered && pending.imageUrl;
+    const recover = keep && deal.isActive && (!deal.expiresAt || deal.expiresAt > now)
+      && target.kind !== "skip" && pending.productUrl === deal.productUrl;
     const data: Prisma.DealMerchantImageUpdateManyMutationInput = retry
       ? {
         nextAttemptAt: new Date(completedAt + RETRY_MS * attempts),
         outcome: result.reason,
       }
+      : keep
+      ? {
+        // Preserve the entire original snapshot even after retry exhaustion.
+        // Presentation still checks expiry and the current deal's identity.
+        outcome: result.reason,
+        attempts: 0,
+        nextAttemptAt: recover ? new Date(completedAt + RECOVERY_MS) : null,
+      }
       : {
         ...snapshot,
         outcome: result.reason,
-        nextAttemptAt: validUntil,
+        nextAttemptAt: validUntil ? new Date(validUntil.getTime() - REFRESH_LEAD_MS) : null,
         attempts: 0,
         imageUrl: discovered ? result.sourceImage : null,
         listingTitle: discovered ? result.listingTitle : null,
