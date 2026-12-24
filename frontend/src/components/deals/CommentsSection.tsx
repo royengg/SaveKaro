@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { MessageCircle, Send, Reply, User } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { MessageCircle, User } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
@@ -11,6 +9,7 @@ import {
 } from "@/hooks/useDeals";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/layout/page-kit";
 import { InfiniteScrollSentinel } from "@/components/data/InfiniteScrollSentinel";
 
 interface Comment {
@@ -34,6 +33,14 @@ interface CommentsSectionProps {
 }
 
 import { formatTimeAgo } from "@/lib/time";
+
+function Avatar({ url, small = false }: { url?: string | null; small?: boolean }) {
+  return (
+    <span className="comment-avatar" data-size={small ? "sm" : undefined} aria-hidden="true">
+      {url ? <img src={url} alt="" /> : <User />}
+    </span>
+  );
+}
 
 function CommentItem({
   comment,
@@ -83,84 +90,57 @@ function CommentItem({
   };
 
   return (
-    <div className={cn("flex gap-3", isReply && "ml-10 mt-3")}>
-      {/* Avatar */}
-      <div className="flex-shrink-0">
-        {comment.user.avatarUrl ? (
-          <img
-            src={comment.user.avatarUrl}
-            alt=""
-            className="h-8 w-8 rounded-full"
-          />
-        ) : (
-          <div className="h-8 w-8 rounded-full bg-secondary flex items-center justify-center">
-            <User className="h-4 w-4 text-muted-foreground" />
-          </div>
-        )}
-      </div>
+    <div className={cn("flex gap-3", isReply && "gap-2.5")}>
+      <Avatar url={comment.user.avatarUrl} small={isReply} />
 
-      {/* Content */}
-      <div className="flex-1 min-w-0">
-        <div className="bg-secondary rounded-xl px-4 py-3">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="font-medium text-sm">
-              {comment.user.name || "Anonymous"}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {formatTimeAgo(comment.createdAt)}
-            </span>
-          </div>
-          <p className="text-sm whitespace-pre-wrap">{comment.content}</p>
-        </div>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span className="font-medium">{comment.user.name || "Anonymous"}</span>
+          <span className="text-xs text-muted-foreground">{formatTimeAgo(comment.createdAt)}</span>
+        </p>
+        <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{comment.content}</p>
 
-        {/* Reply button */}
-        {!isReply && isAuthenticated && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-1 text-muted-foreground h-7 text-xs"
+        {!isReply && isAuthenticated ? (
+          <button
+            type="button"
+            className="comment-reply"
+            aria-expanded={showReplyForm}
             onClick={() => setShowReplyForm(!showReplyForm)}
           >
-            <Reply className="h-3 w-3 mr-1" />
             Reply
-          </Button>
-        )}
+          </button>
+        ) : null}
 
-        {/* Reply form */}
-        {showReplyForm && (
-          <div className="mt-2 flex gap-2">
-            <Textarea
+        {showReplyForm ? (
+          <div className="mt-2">
+            <textarea
+              autoFocus
               aria-label="Your reply"
               placeholder="Write a reply..."
               value={replyContent}
               onChange={(e) => setReplyContent(e.target.value)}
               rows={2}
-              className="text-sm"
+              className="page-field min-h-[72px]!"
             />
-            <div className="flex flex-col gap-1">
-              <Button
-                size="sm"
+            <div className="mt-2 flex justify-end gap-2">
+              <button type="button" className="comment-reply mt-0! px-3!" onClick={() => setShowReplyForm(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="deal-action"
                 onClick={handleReply}
-                aria-label="Send reply"
                 disabled={!replyContent.trim() || createComment.isPending}
               >
-                <Send className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setShowReplyForm(false)}
-                aria-label="Cancel reply"
-              >
-                ✕
-              </Button>
+                {createComment.isPending ? "Posting..." : "Reply"}
+              </button>
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* Replies */}
         {replies.length > 0 && (
-          <div className="space-y-3 mt-3">
+          <div className="mt-4 space-y-4">
             {replies.map((reply) => (
               <CommentItem
                 key={reply.id}
@@ -220,76 +200,63 @@ export default function CommentsSection({ dealId }: CommentsSectionProps) {
   const commentsList = (comments as Comment[]) || [];
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-6">
-        <MessageCircle className="h-6 w-6" />
-        <h2 className="text-xl font-bold">Comments ({total})</h2>
-      </div>
+    <>
+      <h2 className="mb-4 flex items-center gap-2 text-base font-semibold tracking-[-0.015em]">
+        Comments
+        {total ? <span className="page-chip">{total}</span> : null}
+      </h2>
 
-      {/* Add comment form */}
       {isAuthenticated ? (
-        <div className="flex gap-3 mb-8">
-          {user?.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt=""
-              className="h-10 w-10 rounded-full flex-shrink-0"
-            />
-          ) : (
-            <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center flex-shrink-0">
-              <User className="h-5 w-5 text-muted-foreground" />
-            </div>
-          )}
-          <div className="flex-1">
-            <Textarea
+        <div className="mb-6 flex gap-3">
+          <Avatar url={user?.avatarUrl} />
+          <div className="min-w-0 flex-1">
+            <textarea
               aria-label="Your comment"
-              placeholder="Share your thoughts about this deal..."
+              placeholder="Add a comment"
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
-              rows={3}
-              className="mb-2"
+              rows={2}
+              className="page-field min-h-[72px]!"
             />
-            <Button
-              onClick={handleSubmit}
-              disabled={!newComment.trim() || createComment.isPending}
-            >
-              {createComment.isPending ? "Posting..." : "Post Comment"}
-            </Button>
+            {newComment.trim() ? (
+              <div className="mt-2 flex justify-end">
+                <button type="button" className="deal-action" onClick={handleSubmit} disabled={createComment.isPending}>
+                  {createComment.isPending ? "Posting..." : "Post comment"}
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : (
-        <div className="bg-secondary rounded-xl p-4 mb-8 text-center">
-          <p className="text-muted-foreground">
-            Sign in to join the discussion
-          </p>
-        </div>
+        <p className="mb-6 rounded-xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
+          Sign in to join the discussion
+        </p>
       )}
 
-      {/* Comments list */}
       {isLoading ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border bg-secondary/25 p-4">
-            <div className="mb-3 flex items-center gap-3">
-              <Skeleton className="h-8 w-8 rounded-full" />
-              <Skeleton className="h-4 w-24 rounded-full" />
-            </div>
-            <Skeleton className="h-20 w-full rounded-2xl" />
+        <div className="flex gap-3" aria-busy="true" aria-label="Loading comments">
+          <Skeleton className="h-9 w-9 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-4 w-4/5" />
           </div>
         </div>
       ) : isError ? (
-        <div role="alert" className="rounded-2xl border p-4 text-center">
-          <p>We couldn't load comments. Please try again.</p>
-          <Button variant="outline" className="mt-3" disabled={isFetching} onClick={() => void refetch()}>
-            {isFetching ? "Retrying…" : "Retry"}
-          </Button>
-        </div>
+        <EmptyState
+          className="py-4!"
+          role="alert"
+          icon={MessageCircle}
+          title="Couldn't load comments"
+          action={
+            <button type="button" className="deal-action" disabled={isFetching} onClick={() => void refetch()}>
+              {isFetching ? "Retrying…" : "Retry"}
+            </button>
+          }
+        />
       ) : commentsList.length === 0 ? (
-        <div className="rounded-2xl border border-dashed bg-secondary/20 px-4 py-8 text-center text-muted-foreground">
-          <MessageCircle className="h-12 w-12 mx-auto mb-3 opacity-50" />
-          <p>No comments yet. Be the first to share your thoughts!</p>
-        </div>
+        <EmptyState className="py-4!" icon={MessageCircle} accent="trending" title="No comments yet" />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {commentsList.map((comment) => (
             <CommentItem key={comment.id} comment={comment} dealId={dealId} />
           ))}
@@ -300,6 +267,6 @@ export default function CommentsSection({ dealId }: CommentsSectionProps) {
           />
         </div>
       )}
-    </div>
+    </>
   );
 }
