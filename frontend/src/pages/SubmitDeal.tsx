@@ -230,7 +230,7 @@ export default function SubmitDeal() {
             </Field>
           </FormPanel>
 
-          <button type="submit" className="deal-action w-full sm:ml-auto sm:flex sm:w-auto" disabled={createDeal.isPending}>
+          <button type="submit" className="deal-action w-full sm:ml-auto sm:flex! sm:w-auto" disabled={createDeal.isPending}>
             {createDeal.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             {createDeal.isPending ? "Submitting..." : "Submit Deal"}
           </button>
