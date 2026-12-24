@@ -250,7 +250,7 @@ export default function Notifications() {
                   <div className="flex items-baseline gap-2">
                     <h2
                       className={cn(
-                        "min-w-0 truncate text-[15px] tracking-[-0.01em]",
+                        "min-w-0 text-pretty text-[15px] tracking-[-0.01em]",
                         notification.isRead ? "font-medium" : "font-semibold",
                       )}
                     >

@@ -181,7 +181,7 @@ export default function SubmitDeal() {
                   id="categoryId"
                   aria-invalid={Boolean(errors.categoryId)}
                   aria-describedby={errors.categoryId ? "categoryId-error" : undefined}
-                  className="page-field h-11! w-full rounded-xl px-3.5 text-base shadow-none md:text-sm"
+                  className="page-field h-11! w-full bg-background! rounded-xl px-3.5 text-base shadow-none md:text-sm"
                 >
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
