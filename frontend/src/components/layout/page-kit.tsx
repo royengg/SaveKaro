@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Loader2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** The homepage discovery accents, plus the neutral ink finish. */
@@ -119,6 +119,42 @@ export function EmptyState({
       <Heading>{title}</Heading>
       {body ? <p>{body}</p> : null}
       {action ? <div className="page-empty-action">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Label, control and error. The control owns `id` and points at `${id}-error`. */
+export function Field({
+  id,
+  label,
+  hint,
+  error,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: ReactNode;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-medium">{label}</label>
+        {hint ? <span className="text-xs tabular-nums text-muted-foreground">{hint}</span> : null}
+      </div>
+      {children}
+      {error ? <p id={`${id}-error`} className="mt-1.5 text-sm text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
+export function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading" className="grid min-h-[100dvh] place-items-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
     </div>
   );
 }

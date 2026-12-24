@@ -219,6 +219,21 @@
 @media (min-width: 768px) {
   .page-field { font-size: 0.875rem; }
 }
+textarea.page-field { min-height: 112px; }
+button.page-field { height: 44px; }
+button.page-field[data-placeholder] { color: var(--muted-foreground); }
+/* Currency sign inside a price input. */
+.page-money { position: relative; }
+.page-money > span {
+  position: absolute;
+  inset: 0 auto 0 14px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+.page-money > .page-field { padding-inline-start: 38px; font-variant-numeric: tabular-nums; }
 .page-field::placeholder { color: var(--muted-foreground); }
 .page-field:focus-visible {
   border-color: var(--foreground);
