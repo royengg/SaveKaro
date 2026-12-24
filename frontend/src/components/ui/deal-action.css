@@ -63,6 +63,40 @@
 @media (prefers-reduced-motion: reduce) {
   .raised-finish { transition: none; }
 }
+/* Four accents shared by the homepage discovery pills and inner-page icon tiles. */
+:is(.discovery-pill, .icon-tile)[data-preset="today"] {
+  --discovery-top: #f9d569;
+  --deal-action-bg: #efb72a;
+  --deal-action-text: #422006;
+  --deal-action-border: #d97706;
+  --deal-action-base: #a16207;
+  --deal-action-hover: #fcd34d;
+  --deal-action-pressed: #f59e0b;
+}
+:is(.discovery-pill, .icon-tile)[data-preset="trending"] {
+  --discovery-top: #356feb;
+  --deal-action-bg: #2459dc;
+  --deal-action-border: #1d4ed8;
+  --deal-action-base: #1e40af;
+  --deal-action-hover: #2459dc;
+  --deal-action-pressed: #2459dc;
+}
+:is(.discovery-pill, .icon-tile)[data-preset="drops"] {
+  --discovery-top: #16866c;
+  --deal-action-bg: #046747;
+  --deal-action-border: #065f46;
+  --deal-action-base: #064e3b;
+  --deal-action-hover: #065f46;
+  --deal-action-pressed: #064e3b;
+}
+:is(.discovery-pill, .icon-tile)[data-preset="liked"] {
+  --discovery-top: #cc3f70;
+  --deal-action-bg: #a71745;
+  --deal-action-border: #9f1239;
+  --deal-action-base: #881337;
+  --deal-action-hover: #9f1239;
+  --deal-action-pressed: #881337;
+}
 @media (forced-colors: active) {
   .deal-action { border-color: ButtonText; }
 }
