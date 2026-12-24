@@ -1,7 +1,9 @@
 import { useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
-import { Loader2 } from "lucide-react";
+import { CircleX } from "lucide-react";
+import SaveKaroMark from "@/components/brand/SaveKaroMark";
+import { EmptyState } from "@/components/layout/page-kit";
 
 export function AuthCallback() {
   const [searchParams] = useSearchParams();
@@ -28,35 +30,35 @@ export function AuthCallback() {
   }, [searchParams, login, navigate]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center">
-      <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-      <h1 className="text-xl font-semibold">Signing you in...</h1>
-      <p className="text-muted-foreground">
-        Please wait while we complete your authentication.
-      </p>
+    <div className="page-shell" data-centered="">
+      <div className="flex flex-col items-center gap-4" role="status">
+        <SaveKaroMark className="h-14 w-14 motion-safe:animate-pulse" />
+        <h1 className="text-lg font-semibold tracking-[-0.02em]">Signing you in…</h1>
+      </div>
     </div>
   );
 }
 
 export function AuthError() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const message =
     searchParams.get("message") || "An error occurred during authentication";
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center">
-      <div className="text-6xl mb-4">😕</div>
-      <h1 className="text-2xl font-bold mb-2">Authentication Failed</h1>
-      <p className="text-muted-foreground mb-6 text-center max-w-md">
-        {message}
-      </p>
-      <button
-        onClick={() => navigate("/")}
-        className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
-      >
-        Back to Home
-      </button>
+    <div className="page-shell" data-centered="">
+      <EmptyState
+        as="h1"
+        role="alert"
+        icon={CircleX}
+        accent="liked"
+        title="We couldn't sign you in"
+        body={message}
+        action={
+          <Link to="/" className="deal-action">
+            Back to home
+          </Link>
+        }
+      />
     </div>
   );
 }

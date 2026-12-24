@@ -1,23 +1,46 @@
+import { useDealImage } from "@/hooks/useDealImage";
 import { Link } from "react-router-dom";
-import { PageBackButton } from "@/components/navigation/PageBackButton";
-import {
-  ArrowLeft,
-  ExternalLink,
-  ShoppingCart,
-  Trash2,
-  PackageSearch,
-  Store,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import Header from "@/components/layout/Header";
+import { ExternalLink, ShoppingCart, Trash2 } from "lucide-react";
+import { EmptyState, PageHeader } from "@/components/layout/page-kit";
+import { PageShell } from "@/components/layout/PageShell";
 import { getCategoryIcon } from "@/lib/categoryIcons";
 import { useDealCartStore } from "@/store/dealCartStore";
 import { useFilterStore } from "@/store/filterStore";
 import { useTrackClick } from "@/hooks/useDeals";
-
 import { getCurrencySymbol } from "@/lib/currency";
 import { captureEvent, getDealEventProperties } from "@/lib/analytics/events";
+
+type CartItem = ReturnType<typeof useDealCartStore.getState>["items"][number];
+
+function formatPrice(item: CartItem, value: number) {
+  return `${getCurrencySymbol(item.currency)}${value.toLocaleString(
+    item.currency === "INR" ? "en-IN" : "en-US",
+  )}`;
+}
+
+function CartThumb({ item }: { item: CartItem }) {
+  const { imageUrl, onImageError } = useDealImage(item);
+  return (
+    <Link
+      to={`/deal/${item.id}`}
+      tabIndex={-1}
+      aria-hidden="true"
+      className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-[14px] bg-secondary sm:h-28 sm:w-28"
+    >
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          onError={onImageError}
+          alt=""
+          className="h-full w-full object-contain p-2"
+          loading="lazy"
+        />
+      ) : (
+        <span className="text-4xl">{getCategoryIcon(item.category)}</span>
+      )}
+    </Link>
+  );
+}
 
 export default function Cart() {
   const items = useDealCartStore((state) => state.items);
@@ -46,174 +69,120 @@ export default function Cart() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <PageShell>
+      <PageHeader
+        icon={ShoppingCart}
+        accent="liked"
+        title="Your Cart"
+        meta={items.length > 0 ? `${items.length} ${items.length === 1 ? "deal" : "deals"}` : null}
+        action={
+          items.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleClearCart}
+              className="min-h-11 rounded-xl px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              Clear all
+            </button>
+          ) : null
+        }
+      />
 
-      <main className="mx-auto max-w-6xl px-4 py-6 pb-24 md:pb-10">
-        <PageBackButton to="/" onClick={resetFilters} className="mb-6" />
-
-        <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <ShoppingCart className="h-6 w-6" />
-            </div>
-            <h1 className="text-2xl font-bold md:text-3xl">Your Cart</h1>
-          </div>
-
-          {items.length > 0 ? (
-            <Button variant="outline" onClick={handleClearCart} className="gap-2 self-start">
-              <Trash2 className="h-4 w-4" />
-              Clear cart
-            </Button>
-          ) : null}
-        </div>
-
+      <div className="page-panel page-rows">
         {items.length === 0 ? (
-          <div className="rounded-3xl border bg-card px-6 py-16 text-center shadow-sm">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-              <PackageSearch className="h-8 w-8" />
-            </div>
-            <h2 className="text-xl font-semibold">Your cart is empty</h2>
-            <Link to="/" onClick={resetFilters} className="mt-6 inline-flex">
-              <Button className="cta-dark-pill h-10 px-4 text-[15px] font-semibold">
-                <span className="cta-dark-pill-icon">
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </span>
+          <EmptyState
+            icon={ShoppingCart}
+            accent="liked"
+            title="Your cart is empty"
+            action={
+              <Link to="/" onClick={resetFilters} className="deal-action">
                 Browse deals
-              </Button>
-            </Link>
-          </div>
+              </Link>
+            }
+          />
         ) : (
-          <div>
-            <section className="space-y-4">
-              {items.map((item) => {
-                const dealPrice = item.dealPrice ? Number.parseFloat(item.dealPrice) : null;
-                const originalPrice = item.originalPrice
-                  ? Number.parseFloat(item.originalPrice)
-                  : null;
+          items.map((item) => {
+            const title = item.cleanTitle || item.title;
+            const dealPrice = item.dealPrice ? Number.parseFloat(item.dealPrice) : null;
+            const originalPrice = item.originalPrice
+              ? Number.parseFloat(item.originalPrice)
+              : null;
 
-                return (
-                  <article
-                    key={item.id}
-                    className="overflow-hidden rounded-3xl border bg-card shadow-sm"
-                  >
-                    <div className="flex flex-col gap-4 p-4 sm:flex-row sm:p-5">
-                      <Link
-                        to={`/deal/${item.id}`}
-                        className="block shrink-0 overflow-hidden rounded-2xl bg-secondary sm:w-36"
-                      >
-                        {item.imageUrl ? (
-                          <img
-                            src={item.imageUrl}
-                            alt={item.cleanTitle || item.title}
-                            className="h-44 w-full object-cover sm:h-36"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="flex h-44 items-center justify-center bg-gradient-to-br from-primary/10 via-primary/20 to-primary/30 sm:h-36">
-                            <span className="text-5xl">{getCategoryIcon(item.category)}</span>
-                          </div>
-                        )}
-                      </Link>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge variant="secondary">{item.category.name}</Badge>
-                              {item.store ? (
-                                <Badge variant="outline" className="gap-1">
-                                  <Store className="h-3 w-3" />
-                                  {item.store}
-                                </Badge>
-                              ) : null}
-                              {item.discountPercent ? (
-                                <Badge className="bg-emerald-500 hover:bg-emerald-600">
-                                  {item.discountPercent}% OFF
-                                </Badge>
-                              ) : null}
-                            </div>
-
-                            <Link to={`/deal/${item.id}`}>
-                              <h2 className="text-lg font-semibold leading-snug hover:text-primary">
-                                {item.cleanTitle || item.title}
-                              </h2>
-                            </Link>
-
-                            <div className="flex flex-wrap items-end gap-2">
-                              {dealPrice !== null ? (
-                                <span className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                                  {getCurrencySymbol(item.currency)}
-                                  {dealPrice.toLocaleString(
-                                    item.currency === "INR" ? "en-IN" : "en-US",
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="font-medium">Check latest price</span>
-                              )}
-
-                              {originalPrice !== null &&
-                              originalPrice > (dealPrice ?? 0) ? (
-                                <span className="text-sm text-muted-foreground line-through">
-                                  {getCurrencySymbol(item.currency)}
-                                  {originalPrice.toLocaleString(
-                                    item.currency === "INR" ? "en-IN" : "en-US",
-                                  )}
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="shrink-0"
-                            onClick={() => handleRemoveDeal(item)}
-                            title="Remove from cart"
-                            aria-label="Remove from cart"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <Link to={`/deal/${item.id}`}>
-                            <Button variant="outline">View details</Button>
-                          </Link>
-
-                          <a
-                            href={item.affiliateUrl ?? item.productUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => {
-                              captureEvent("deal:merchant_click_intent", {
-                                ...getDealEventProperties(
-                                  {
-                                    ...item,
-                                    source: item.source ?? "unknown",
-                                  },
-                                  "cart",
-                                ),
-                              });
-                              trackClick.mutate(item.id);
-                            }}
-                          >
-                            <Button className="gap-2">
-                              Visit Store
-                              <ExternalLink className="h-4 w-4" />
-                            </Button>
-                          </a>
-                        </div>
-                      </div>
+            return (
+              <article key={item.id} className="flex gap-4 p-4 sm:gap-5 sm:p-5">
+                <CartThumb item={item} />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                        {item.store || item.category.name}
+                        {item.discountPercent ? (
+                          <span className="page-chip" data-tint="rose">
+                            {item.discountPercent}% off
+                          </span>
+                        ) : null}
+                      </p>
+                      <h2 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.015em] sm:text-[17px]">
+                        <Link
+                          to={`/deal/${item.id}`}
+                          className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                        >
+                          {title}
+                        </Link>
+                      </h2>
                     </div>
-                  </article>
-                );
-              })}
-            </section>
+                    <button
+                      type="button"
+                      className="page-icon-button -mr-2 -mt-1"
+                      data-danger=""
+                      onClick={() => handleRemoveDeal(item)}
+                      title="Remove from cart"
+                      aria-label={`Remove ${title} from cart`}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
 
-          </div>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-3">
+                    <p className="flex items-baseline gap-2 tabular-nums">
+                      {dealPrice !== null ? (
+                        <strong className="text-xl font-[650] tracking-[-0.035em]">
+                          {formatPrice(item, dealPrice)}
+                        </strong>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">Check latest price</span>
+                      )}
+                      {originalPrice !== null && originalPrice > (dealPrice ?? 0) ? (
+                        <del className="text-[13px] text-muted-foreground">
+                          {formatPrice(item, originalPrice)}
+                        </del>
+                      ) : null}
+                    </p>
+                    <a
+                      href={item.affiliateUrl ?? item.productUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="deal-action"
+                      onClick={() => {
+                        captureEvent("deal:merchant_click_intent", {
+                          ...getDealEventProperties(
+                            { ...item, source: item.source ?? "unknown" },
+                            "cart",
+                          ),
+                        });
+                        trackClick.mutate(item.id);
+                      }}
+                    >
+                      Visit store
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })
         )}
-      </main>
-    </div>
+      </div>
+    </PageShell>
   );
 }

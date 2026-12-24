@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { TriangleAlert } from "lucide-react";
+import { EmptyState } from "@/components/layout/page-kit";
 import { captureAppException } from "@/lib/analytics/events";
 
 interface Props {
@@ -36,26 +38,33 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen flex flex-col items-center justify-center p-6">
-          <div className="text-7xl mb-6">💥</div>
-          <h1 className="text-3xl font-bold mb-3">Something went wrong</h1>
-          <p className="text-muted-foreground mb-6 text-center max-w-md">
-            An unexpected error occurred. Please try refreshing the page.
-          </p>
-          <div className="flex gap-3">
-            <button
-              onClick={() => window.location.reload()}
-              className="px-6 py-2.5 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary/90 transition-colors"
-            >
-              Refresh Page
-            </button>
-            <button
-              onClick={() => (window.location.href = "/")}
-              className="px-6 py-2.5 bg-secondary text-secondary-foreground rounded-full font-medium hover:bg-secondary/80 transition-colors"
-            >
-              Go Home
-            </button>
-          </div>
+        <div className="page-shell" data-centered="">
+          <EmptyState
+            as="h1"
+            role="alert"
+            icon={TriangleAlert}
+            accent="today"
+            title="Something went wrong"
+            body="Refresh the page to try again."
+            action={
+              <>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="deal-action"
+                >
+                  Refresh page
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (window.location.href = "/")}
+                  className="min-h-11 rounded-xl px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  Go home
+                </button>
+              </>
+            }
+          />
           {import.meta.env.DEV && this.state.error && (
             <pre className="mt-8 p-4 bg-destructive/10 text-destructive text-sm rounded-lg max-w-2xl overflow-auto">
               {this.state.error.message}
