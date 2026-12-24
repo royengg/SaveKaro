@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
-import { PageBackButton } from "@/components/navigation/PageBackButton";
-import { Link } from "react-router-dom";
-import Header from "@/components/layout/Header";
-import { useFilterStore } from "@/store/filterStore";
-import { cn } from "@/lib/utils";
+import type { LucideIcon } from "lucide-react";
+import { NavLink } from "react-router-dom";
+import { IconTile, type Accent } from "@/components/layout/page-kit";
+import { PageShell } from "@/components/layout/PageShell";
 import { usePageMeta } from "@/hooks/usePageMeta";
 
 interface ContentQuickLink {
@@ -14,7 +13,8 @@ interface ContentQuickLink {
 interface ContentPageShellProps {
   title: string;
   summary: string;
-  eyebrow?: string;
+  icon: LucideIcon;
+  accent?: Accent;
   lastUpdated?: string;
   canonicalPath?: string;
   quickLinks?: ContentQuickLink[];
@@ -24,64 +24,36 @@ interface ContentPageShellProps {
 export function ContentPageShell({
   title,
   summary,
-  eyebrow,
+  icon,
+  accent,
   lastUpdated,
   canonicalPath,
   quickLinks = [],
   children,
 }: ContentPageShellProps) {
-  const { resetFilters } = useFilterStore();
   usePageMeta({ title, description: summary, canonicalPath, lastUpdated });
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
+    <PageShell>
+      <header className="content-header">
+        <IconTile icon={icon} accent={accent} size="lg" />
+        <h1>{title}</h1>
+        <p className="content-summary">{summary}</p>
+        {lastUpdated ? <p className="content-date">Updated {lastUpdated}</p> : null}
+      </header>
 
-      <main className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 md:pb-10">
-        <PageBackButton to="/" onClick={resetFilters} className="mb-6" />
+      {quickLinks.length > 0 ? (
+        <nav className="content-tabs scrollbar-hide" aria-label="Related pages">
+          {quickLinks.map((link) => (
+            <NavLink key={link.to} to={link.to} end>
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : null}
 
-        <section className="rounded-[28px] border bg-card p-5 md:p-8">
-          {quickLinks.length > 0 ? (
-            <nav className="mb-5 flex flex-wrap gap-2 border-b pb-5">
-              {quickLinks.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className={cn(
-                    "inline-flex min-h-9 items-center rounded-full border bg-secondary/55 px-3.5 text-sm font-medium text-foreground/78 transition-all hover:border-border hover:bg-secondary/80 hover:text-foreground",
-                  )}
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
-
-          <header className="border-b pb-5">
-            {eyebrow ? (
-              <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-muted-foreground">
-                {eyebrow}
-              </p>
-            ) : null}
-            <h1 className="mt-2 text-2xl font-bold tracking-[-0.03em] md:text-3xl">
-              {title}
-            </h1>
-            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground md:text-[15px]">
-              {summary}
-            </p>
-            {lastUpdated ? (
-              <p className="mt-3 text-xs uppercase tracking-wide text-muted-foreground">
-                Last updated: {lastUpdated}
-              </p>
-            ) : null}
-          </header>
-
-          <div className="space-y-7 pt-6 text-sm leading-relaxed text-foreground/90 md:text-[15px] [overflow-wrap:anywhere]">
-            {children}
-          </div>
-        </section>
-      </main>
-    </div>
+      <div className="content-body">{children}</div>
+    </PageShell>
   );
 }
 

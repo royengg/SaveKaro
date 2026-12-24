@@ -1,3 +1,4 @@
+import { Shield } from "lucide-react";
 import { Link } from "react-router-dom";
 import LegalPageShell from "@/components/legal/LegalPageShell";
 
@@ -10,9 +11,11 @@ export default function PrivacyPolicy() {
     <LegalPageShell
       title="Privacy Policy"
       summary="This policy explains what data SaveKaro collects, how it is used, and your choices."
+      icon={Shield}
+      accent="drops"
       lastUpdated={LAST_UPDATED}
     >
-      <section className="space-y-2">
+      <section>
         <SectionTitle>1. Information We Collect</SectionTitle>
         <p>
           We collect information you provide directly, such as account details
@@ -28,7 +31,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>2. How We Use Information</SectionTitle>
         <p>
           We use data to operate the platform, show relevant deals, prevent
@@ -39,14 +42,14 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>3. Affiliate and External Links</SectionTitle>
         <p>
           Deal buttons can redirect you to external merchant websites.
           Some links may be affiliate links. Affiliate terms are described in our{" "}
           <Link
             to="/affiliate-disclosure"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             Affiliate Disclosure
           </Link>
@@ -54,7 +57,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>4. Sharing of Information</SectionTitle>
         <p>
           We do not sell personal data. We may share limited data with trusted
@@ -65,7 +68,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>5. Cookies and Local Storage</SectionTitle>
         <p>
           We use cookies and local storage for authentication, preferences,
@@ -75,7 +78,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>6. Session Replay</SectionTitle>
         <p>
           When separately enabled, PostHog session replay may record a
@@ -88,7 +91,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>7. Your Analytics Choices</SectionTitle>
         <p>
           You may allow or decline analytics without affecting core website
@@ -98,7 +101,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>8. Data Retention</SectionTitle>
         <p>
           We retain data only for as long as needed for product operation,
@@ -107,7 +110,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>9. Third-Party Sites</SectionTitle>
         <p>
           External merchant websites have their own privacy policies and terms.
@@ -116,7 +119,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>10. Security</SectionTitle>
         <p>
           We implement reasonable technical and operational safeguards, but no
@@ -124,7 +127,7 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>11. Policy Updates</SectionTitle>
         <p>
           We may update this policy from time to time. The latest version and
@@ -132,20 +135,20 @@ export default function PrivacyPolicy() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>12. Contact</SectionTitle>
         <p>
           For privacy-related questions or requests, email{" "}
           <a
             href="mailto:rudrakshroystudy@gmail.com"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             rudrakshroystudy@gmail.com
           </a>{" "}
           or use the{" "}
           <Link
             to="/contact"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             Contact
           </Link>{" "}
