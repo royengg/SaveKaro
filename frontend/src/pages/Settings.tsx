@@ -1,20 +1,20 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Bell, Check, Loader2, LogOut, Mail, Settings2, Shield } from "lucide-react";
+import { categoryArt, categoryStyle } from "@savekaro/content/categories";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { IconTile, PageHeader, Segmented } from "@/components/layout/page-kit";
+import { PageHeader } from "@/components/layout/page-kit";
 import { PageShell } from "@/components/layout/PageShell";
 import { useAuthStore } from "@/store/authStore";
+import { useUiStore } from "@/store/uiStore";
 import { useCategories } from "@/hooks/useDeals";
 import api from "@/lib/api";
-import { getCategoryIcon } from "@/lib/categoryIcons";
-import { getCategoryIconStyle, getCategoryPillStyle } from "@/lib/homeUtils";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import "./settings.css";
 
 interface Preferences {
   emailNotifications: boolean;
@@ -24,10 +24,17 @@ interface Preferences {
 }
 
 const DISCOUNT_OPTIONS = [10, 20, 30, 50, 70];
+const SHELF_SIZE = 4;
+const THEMES = [
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+] as const;
 
 export function Settings() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
+  const isDarkMode = useUiStore((state) => state.isDarkMode);
+  const toggleDarkMode = useUiStore((state) => state.toggleDarkMode);
   const queryClient = useQueryClient();
   const { data: categories = [] } = useCategories();
   const preferencesQueryKey = ["preferences", user?.id ?? null] as const;
@@ -91,6 +98,7 @@ export function Settings() {
     try {
       await api.updatePreferences(preferences);
       queryClient.setQueryData(preferencesQueryKey, preferences);
+      setLastAppliedPreferences(preferences);
       toast.success("Settings saved successfully!");
       setHasChanges(false);
     } catch {
@@ -100,118 +108,174 @@ export function Settings() {
     }
   };
 
+  const discardChanges = () => {
+    if (lastAppliedPreferences) {
+      setPreferences({
+        ...lastAppliedPreferences,
+        preferredCategories: lastAppliedPreferences.preferredCategories || [],
+      });
+    }
+    setHasChanges(false);
+  };
+
+  const discount = preferences.minDiscountPercent;
+  const discountStop = DISCOUNT_OPTIONS.reduce(
+    (best, option, index) =>
+      Math.abs(option - discount) < Math.abs(DISCOUNT_OPTIONS[best] - discount) ? index : best,
+    0,
+  );
+  const shelf = preferences.preferredCategories
+    .map((id) => categories.find((category) => category.id === id))
+    .filter((category) => category !== undefined)
+    .slice(-SHELF_SIZE);
+
   return (
     <PageShell onBack={() => navigate(-1)}>
       <PageHeader icon={Settings2} title="Settings" />
 
       {isLoading ? (
-        <div className="space-y-4" role="status" aria-label="Loading settings">
-          <Skeleton className="h-24 rounded-[20px]" />
-          <Skeleton className="h-36 rounded-[20px]" />
-          <Skeleton className="h-56 rounded-[20px]" />
+        <div className="settings-layout" role="status" aria-label="Loading settings">
+          <Skeleton className="h-64 rounded-[20px]" />
+          <div className="settings-main">
+            <Skeleton className="h-80 rounded-[20px]" />
+            <Skeleton className="h-48 rounded-[20px]" />
+          </div>
         </div>
       ) : (
-        <div className="space-y-8">
-          <section className="page-panel flex items-center gap-4 p-5">
-            <Avatar className="h-14 w-14 shrink-0">
-              <AvatarImage src={user?.avatarUrl || undefined} alt="" />
-              <AvatarFallback className="text-lg font-semibold">
-                {(user?.name || user?.email || "?").charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em]">
-                {user?.name || "Anonymous User"}
-              </h2>
-              <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
-            </div>
-            <span className="page-chip max-sm:hidden">
-              <Shield aria-hidden="true" />
-              Google account
-            </span>
-          </section>
-
-          <section>
-            <h2 className="page-panel-title">Notifications</h2>
-            <div className="page-panel page-rows">
-              <div className="page-row">
-                <IconTile icon={Mail} accent="trending" />
-                <Label htmlFor="email-notifications" className="flex-1 self-stretch text-[15px]">
-                  Email
-                </Label>
-                <Switch
-                  id="email-notifications"
-                  checked={preferences.emailNotifications}
-                  onCheckedChange={(checked: boolean) =>
-                    updateField("emailNotifications", checked)
-                  }
-                />
+        <>
+          <div className="settings-layout">
+            <section className="page-panel settings-profile">
+              <div className="settings-shelf" aria-hidden="true">
+                {shelf.map((category) => (
+                  <img key={category.id} src={categoryArt(category.slug)} alt="" />
+                ))}
               </div>
-              <div className="page-row">
-                <IconTile icon={Bell} accent="today" />
-                <Label htmlFor="push-notifications" className="flex-1 self-stretch text-[15px]">
-                  Browser
-                </Label>
-                <Switch
-                  id="push-notifications"
-                  checked={preferences.pushNotifications}
-                  onCheckedChange={(checked: boolean) =>
-                    updateField("pushNotifications", checked)
-                  }
-                />
+              <div className="settings-identity">
+                <Avatar className="settings-avatar">
+                  <AvatarImage src={user?.avatarUrl || undefined} alt="" />
+                  <AvatarFallback className="text-2xl font-semibold">
+                    {(user?.name || user?.email || "?").charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <h2 className="truncate text-lg font-semibold tracking-[-0.02em]">
+                  {user?.name || "Anonymous User"}
+                </h2>
+                <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section>
-            <h2 className="page-panel-title">Minimum discount</h2>
-            <Segmented
-              className="grid w-full max-sm:[&_button]:px-1"
-              label="Minimum discount"
-              value={preferences.minDiscountPercent}
-              options={DISCOUNT_OPTIONS.map((value) => ({ value, label: `${value}%` }))}
-              onChange={(value) => updateField("minDiscountPercent", value)}
-            />
-          </section>
-
-          <section>
-            <h2 className="page-panel-title">Favourite categories</h2>
-            <div className="flex flex-wrap gap-2">
-              {categories.map((cat) => {
-                const isSelected = preferences.preferredCategories.includes(cat.id);
-                return (
-                  <button
-                    key={cat.id}
-                    aria-pressed={isSelected}
-                    type="button"
-                    onClick={() => toggleCategory(cat.id)}
-                    className={cn(
-                      "inline-flex min-h-11 items-center gap-2 rounded-full border py-1.5 pl-2 pr-4 text-sm font-medium transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.97]",
-                      isSelected
-                        ? "text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    style={getCategoryPillStyle(cat.color, isSelected)}
-                  >
-                    <span
-                      className="grid h-7 w-7 place-items-center rounded-full text-sm leading-none"
-                      style={getCategoryIconStyle(cat.color, isSelected)}
-                      aria-hidden="true"
+            <div className="settings-main">
+              <section className="page-panel settings-section">
+                <h2>Favourite categories</h2>
+                <div className="settings-picks">
+                  {categories.map((category) => (
+                    <button
+                      key={category.id}
+                      type="button"
+                      className="settings-pick"
+                      aria-pressed={preferences.preferredCategories.includes(category.id)}
+                      style={{ "--tint": categoryStyle(category.slug).tint } as CSSProperties}
+                      onClick={() => toggleCategory(category.id)}
                     >
-                      {isSelected ? <Check className="h-3.5 w-3.5" /> : getCategoryIcon(cat)}
-                    </span>
-                    {cat.name}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+                      <img src={categoryArt(category.slug)} alt="" decoding="async" />
+                      <span>{category.name}</span>
+                      <span className="settings-check" aria-hidden="true">
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
 
-          <section>
-            <h2 className="page-panel-title">Account</h2>
-            <div className="page-panel page-rows">
+              <section className="page-panel settings-section">
+                <h2 id="minimum-discount">Minimum discount</h2>
+                <div className="settings-discount">
+                  <output htmlFor="minimum-discount-range">{discount}%</output>
+                  <p aria-hidden="true">
+                    ₹{(10 * (100 - discount)).toLocaleString("en-IN")}
+                    <s>₹1,000</s>
+                  </p>
+                </div>
+                <input
+                  id="minimum-discount-range"
+                  type="range"
+                  className="settings-range"
+                  min={0}
+                  max={DISCOUNT_OPTIONS.length - 1}
+                  step={1}
+                  value={discountStop}
+                  aria-labelledby="minimum-discount"
+                  aria-valuetext={`${discount}%`}
+                  style={{ "--progress": discountStop / (DISCOUNT_OPTIONS.length - 1) } as CSSProperties}
+                  onChange={(event) =>
+                    updateField("minDiscountPercent", DISCOUNT_OPTIONS[Number(event.target.value)])
+                  }
+                />
+                <div className="settings-stops" aria-hidden="true">
+                  {DISCOUNT_OPTIONS.map((option) => <span key={option}>{option}</span>)}
+                </div>
+              </section>
+
+              <div className="settings-pair">
+                <section className="page-panel settings-section">
+                  <h2>Notifications</h2>
+                  <div className="settings-toggle">
+                    <Mail aria-hidden="true" />
+                    <Label htmlFor="email-notifications" className="flex-1 self-stretch text-[15px]">
+                      Email
+                    </Label>
+                    <Switch
+                      id="email-notifications"
+                      className="settings-switch"
+                      checked={preferences.emailNotifications}
+                      onCheckedChange={(checked: boolean) => updateField("emailNotifications", checked)}
+                    />
+                  </div>
+                  <div className="settings-toggle">
+                    <Bell aria-hidden="true" />
+                    <Label htmlFor="push-notifications" className="flex-1 self-stretch text-[15px]">
+                      Browser
+                    </Label>
+                    <Switch
+                      id="push-notifications"
+                      className="settings-switch"
+                      checked={preferences.pushNotifications}
+                      onCheckedChange={(checked: boolean) => updateField("pushNotifications", checked)}
+                    />
+                  </div>
+                </section>
+
+                <section className="page-panel settings-section">
+                  <h2>Appearance</h2>
+                  <div className="settings-themes">
+                    {THEMES.map((theme) => {
+                      const isActive = isDarkMode === (theme.id === "dark");
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          className="settings-theme"
+                          data-mock={theme.id}
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            if (!isActive) toggleDarkMode();
+                          }}
+                        >
+                          <span className="settings-theme-art" aria-hidden="true">
+                            <i /><i /><i /><i /><i /><i /><i /><i />
+                          </span>
+                          {theme.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <section className="page-panel page-rows" aria-label="Account">
               <Link to="/privacy-policy" className="page-row" data-interactive="">
-                <IconTile icon={Shield} accent="drops" />
+                <Shield className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 <span className="text-[15px] font-medium">Data &amp; privacy</span>
               </Link>
               <button
@@ -220,29 +284,30 @@ export function Settings() {
                 data-interactive=""
                 onClick={() => void logout()}
               >
-                <IconTile icon={LogOut} />
+                <LogOut className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 <span className="text-[15px] font-medium">Sign out</span>
               </button>
-            </div>
-          </section>
+            </section>
+          </div>
 
           {hasChanges ? (
-            <div className="motion-menu-enter page-panel sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex w-full max-w-sm items-center justify-between gap-3 py-2 pl-5 pr-2 md:bottom-6">
-              <span className="text-sm font-medium" role="status">Unsaved changes</span>
+            <div className="motion-menu-enter page-panel sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto mt-6 flex w-full max-w-sm items-center gap-1 py-2 pl-5 pr-2 md:bottom-6">
+              <span className="flex-1 text-sm font-medium" role="status">Unsaved changes</span>
               <button
                 type="button"
-                className="deal-action"
-                onClick={handleSave}
+                className="min-h-11 rounded-lg px-3 text-[13px] font-semibold text-muted-foreground hover:text-foreground"
+                onClick={discardChanges}
                 disabled={isSaving}
               >
-                {isSaving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : null}
+                Discard
+              </button>
+              <button type="button" className="deal-action" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                 Save
               </button>
             </div>
           ) : null}
-        </div>
+        </>
       )}
     </PageShell>
   );
