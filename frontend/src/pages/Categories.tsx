@@ -3,12 +3,12 @@ import { LayoutGrid } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   CATEGORIES_SLOT,
+  CATEGORY_ART_CLASS,
   CATEGORY_COUNT_CLASS,
-  CATEGORY_ECHO_CLASS,
   CATEGORY_GRID_CLASS,
-  CATEGORY_ICON_CLASS,
   CATEGORY_NAME_CLASS,
   CATEGORY_TILE_CLASS,
+  categoryArt,
   categoryCount,
   categoryHref,
   categoryStyle,
@@ -52,7 +52,7 @@ export function Categories() {
       ) : (
         <div id={CATEGORIES_SLOT} className={CATEGORY_GRID_CLASS}>
           {categories.map((cat) => {
-            const { tint, emoji } = categoryStyle(cat.slug);
+            const { tint } = categoryStyle(cat.slug);
             return (
               <Link
                 key={cat.id}
@@ -60,14 +60,19 @@ export function Categories() {
                 className={CATEGORY_TILE_CLASS}
                 style={{ "--tint": tint } as CSSProperties}
               >
-                <span className={CATEGORY_ECHO_CLASS} aria-hidden="true">{emoji}</span>
-                <span className={CATEGORY_ICON_CLASS} aria-hidden="true">{emoji}</span>
                 <h3 className={CATEGORY_NAME_CLASS}>
                   {cat.name}
                   {cat.dealCount > 0 ? (
                     <span className={CATEGORY_COUNT_CLASS}>{categoryCount(cat.dealCount)}</span>
                   ) : null}
                 </h3>
+                <img
+                  className={CATEGORY_ART_CLASS}
+                  data-slug={cat.slug}
+                  src={categoryArt(cat.slug)}
+                  alt=""
+                  decoding="async"
+                />
               </Link>
             );
           })}
