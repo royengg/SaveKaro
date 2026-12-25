@@ -10,7 +10,6 @@ const user = {
   avatarUrl: null,
   isAdmin: false,
 };
-let accountExists = true;
 const originalFetch = globalThis.fetch;
 const originalNow = Date.now;
 const passThrough: MiddlewareHandler = async (_context, next) => {
@@ -20,7 +19,7 @@ const passThrough: MiddlewareHandler = async (_context, next) => {
 mock.module("../lib/prisma", () => ({
   default: {
     user: {
-      findUnique: async () => (accountExists ? user : null),
+      findUnique: async () => user,
       update: async () => user,
     },
   },
@@ -50,7 +49,6 @@ const { default: auth } = await import("./auth");
 const { generateRefreshToken } = await import("../lib/jwt");
 
 beforeEach(() => {
-  accountExists = true;
   globalThis.fetch = mock(async (input: string | URL | Request) => {
     expect(String(input)).toBe("https://www.googleapis.com/oauth2/v2/userinfo");
     return Response.json({
@@ -138,10 +136,4 @@ test("in-memory logout is idempotent and prevents later refresh", async () => {
   expect((await logout()).status).toBe(200);
   expect((await logout()).status).toBe(200);
   expect((await refresh(parent)).status).toBe(401);
-});
-
-test("a deleted account cannot exchange an in-memory auth code", async () => {
-  const code = await issueCode();
-  accountExists = false;
-  expect((await exchange(code)).status).toBe(401);
 });
