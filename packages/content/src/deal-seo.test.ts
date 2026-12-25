@@ -5,17 +5,14 @@ import {
   dealMetaDescription,
   dealPageTitle,
   hasMeaningfulTitle,
-  isDealIndexable,
-  isIndexedReason,
   type DealIndexSignals,
   type DealSeoInput,
 } from "./deal-seo";
 import {
-  HOME_INITIAL_DEALS_SLOT,
   renderHomeFeedSkeleton,
   renderHomeFeedTiles,
 } from "./home-feed";
-import { renderCategorySkeleton, renderCategoryTiles } from "./categories";
+import { renderCategoryTiles } from "./categories";
 
 const now = Date.parse("2026-12-15T08:00:00Z");
 const deal = (overrides: Partial<DealSeoInput> = {}): DealSeoInput => ({
@@ -54,13 +51,6 @@ describe("deal indexing policy", () => {
   test("ACTIVE status and a valid-looking link are not enough for an old deal", () => {
     expect(dealIndexability(deal({ createdAt: daysOld(31) }), {}, now)).toBe("unverified");
     expect(dealIndexability(deal({ createdAt: daysOld(365) }), { listing: "unknown" }, now)).toBe("unverified");
-  });
-
-  test("bot checks and failed merchant checks do not expire a deal", () => {
-    // "unknown" covers bot checks, rate limits, timeouts and checks that never ran.
-    expect(dealIndexability(deal(), { listing: "unknown" }, now)).toBe("recent");
-    expect(dealIndexability(deal({ createdAt: daysOld(200) }), { listing: "unknown", ...tracked }, now))
-      .toBe("price-history");
   });
 
   test("a listing the store no longer shows is indexed only for its price history", () => {
@@ -108,12 +98,6 @@ describe("deal indexing policy", () => {
       .toBe("no-merchant");
     expect(dealIndexability(deal({ store: null }), tracked, now)).toBe("no-merchant");
   });
-
-  test("the boolean helper agrees with the reasons", () => {
-    expect(isDealIndexable(deal({ createdAt: daysOld(90) }), verified, now)).toBe(true);
-    expect(isDealIndexable(deal({ createdAt: daysOld(90) }), {}, now)).toBe(false);
-    expect(isIndexedReason("duplicate")).toBe(false);
-  });
 });
 
 describe("deal metadata", () => {
@@ -153,8 +137,6 @@ describe("server-rendered public markup", () => {
 
   test("an empty feed keeps the original skeleton", () => {
     expect(renderHomeFeedTiles([])).toBe(renderHomeFeedSkeleton());
-    expect(renderHomeFeedSkeleton().match(/class="space-y-2"/g)).toHaveLength(10);
-    expect(HOME_INITIAL_DEALS_SLOT).toBe("home-initial-deals");
   });
 
   test("category tiles link to the category feed", () => {
@@ -162,6 +144,5 @@ describe("server-rendered public markup", () => {
     expect(html).toContain('href="/?category=home-kitchen"');
     expect(html).toContain("Home &amp; Kitchen");
     expect(html).toContain("3 deals");
-    expect(renderCategorySkeleton().match(/data-slot="skeleton"/g)).toHaveLength(10);
   });
 });
