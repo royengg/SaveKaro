@@ -1,9 +1,10 @@
 import { getMerchantImageOverride } from "../services/merchant-images/presentation";
-import { decideDealIndexing, getSitemapSnapshot, merchantCheckSelect } from "../services/deal-indexing";
+import { decideDealIndexing, getSitemapSnapshot } from "../services/deal-indexing";
+import { findPublicDealRow, toPublicDeal, type PublicDealRow } from "../services/public-deal";
 import { Hono, type Context } from "hono";
-import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
 import { stripHtml } from "../lib/sanitize";
+import { embedJson } from "../lib/embed-json";
 import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
@@ -13,6 +14,7 @@ import {
   dealPageTitle,
   formatDealPrice,
 } from "@savekaro/content/deal-seo";
+import { DEAL_DATA, type DealSeed } from "@savekaro/content/deal-seed";
 
 const dealPreview = new Hono();
 
@@ -202,44 +204,17 @@ function renderPreviewHtml(params: DealHead) {
 </html>`;
 }
 
-async function renderAppDocument(head: DealHead, body: string) {
-  const template = await readWebTemplate();
+async function renderAppDocument(pendingTemplate: Promise<string>, head: DealHead, body: string, seed = "") {
+  const template = await pendingTemplate;
   if (!template.includes(HEAD_MARKER) || !template.includes(ROOT_MARKER)) {
     throw new Error("Frontend document template is missing its insertion points");
   }
   return template.replace(HEAD_MARKER, () => renderHead(head))
-    .replace(ROOT_MARKER, () => `<div id="root">${body}</div>`);
-}
-
-const dealDocumentSelect = {
-  id: true,
-  title: true,
-  cleanTitle: true,
-  description: true,
-  store: true,
-  discountPercent: true,
-  dealPrice: true,
-  originalPrice: true,
-  currency: true,
-  imageUrl: true,
-  merchantImage: { select: merchantCheckSelect },
-  productUrl: true,
-  region: true,
-  status: true,
-  isActive: true,
-  expiresAt: true,
-  createdAt: true,
-  titleProcessedAt: true,
-} as const;
-
-type DealDocumentRow = Awaited<ReturnType<typeof findDealDocument>>;
-
-function findDealDocument(id: string) {
-  return prisma.deal.findUnique({ where: { id }, select: dealDocumentSelect });
+    .replace(ROOT_MARKER, () => `<div id="root">${body}</div>${seed}`);
 }
 
 /** Stored fields with the verified merchant photo and listing name applied, as the API shows them. */
-function presentDeal(row: NonNullable<DealDocumentRow>) {
+function presentDeal(row: PublicDealRow) {
   const deal = { ...row, ...getMerchantImageOverride(row, row.merchantImage) };
   return {
     ...deal,
@@ -271,7 +246,7 @@ dealPreview.get("/sitemap-deals.xml", async (c) => {
   }
 });
 
-async function respondMissing(c: Context, id: string, appDocument: boolean, status: 404 | 410) {
+async function respondMissing(c: Context, template: Promise<string> | null, status: 404 | 410) {
   const removed = status === 410;
   const message = removed
     ? "This deal was removed from SaveKaro."
@@ -284,8 +259,8 @@ async function respondMissing(c: Context, id: string, appDocument: boolean, stat
   };
   c.header("Cache-Control", removed ? "public, max-age=300" : "no-store");
   return c.html(
-    appDocument
-      ? await renderAppDocument(head, `<main class="mx-auto max-w-4xl px-4 py-5"><h1>${removed ? "Deal removed" : "Deal not found"}</h1><p>${message}</p><a href="/">Back to SaveKaro</a></main>`)
+    template
+      ? await renderAppDocument(template, head, `<main class="mx-auto max-w-4xl px-4 py-5"><h1>${removed ? "Deal removed" : "Deal not found"}</h1><p>${message}</p><a href="/">Back to SaveKaro</a></main>`)
       : renderPreviewHtml(head),
     status,
   );
@@ -294,11 +269,15 @@ async function respondMissing(c: Context, id: string, appDocument: boolean, stat
 dealPreview.get("/deal/:id", async (c) => {
   const id = c.req.param("id");
   const appDocument = c.req.header("X-SaveKaro-Document") === "app";
+  // Read the template while the database works; its failure is handled where it is awaited.
+  const template = appDocument ? readWebTemplate() : null;
+  template?.catch(() => {});
   try {
-    const row = await findDealDocument(id);
-    if (!row) return respondMissing(c, id, appDocument, 404);
+    const loadedAt = Date.now();
+    const row = await findPublicDealRow(id);
+    if (!row) return await respondMissing(c, template, 404);
     // Deals moderators marked as fake are gone for good; keep the record, answer 410.
-    if (row.status === "FAKE") return respondMissing(c, id, appDocument, 410);
+    if (row.status === "FAKE") return await respondMissing(c, template, 410);
 
     const deal = presentDeal(row);
     const canonicalUrl = `${FRONTEND_URL}/deal/${encodeURIComponent(deal.id)}`;
@@ -318,7 +297,7 @@ dealPreview.get("/deal/:id", async (c) => {
     };
     c.header("X-SaveKaro-Index", indexing.reason);
 
-    if (appDocument) {
+    if (template) {
       const currency = deal.currency || "INR";
       const price = formatDealPrice(deal.dealPrice, currency);
       const original = formatDealPrice(deal.originalPrice, currency);
@@ -341,7 +320,12 @@ dealPreview.get("/deal/:id", async (c) => {
           <p>Confirm current pricing, availability, and coupon terms with the retailer. <a href="/affiliate-disclosure">Affiliate disclosure</a></p>
         </article>
       </main>`;
-      const document = await renderAppDocument(head, body);
+      const seed: DealSeed = {
+        id: row.id,
+        deal: { ...toPublicDeal(row, indexing.indexable), userUpvote: null, userSaved: false },
+        loadedAt,
+      };
+      const document = await renderAppDocument(template, head, body, embedJson(DEAL_DATA, seed));
       c.header("Cache-Control", "public, max-age=60");
       return c.html(document);
     }
