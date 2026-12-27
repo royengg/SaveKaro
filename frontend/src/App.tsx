@@ -16,7 +16,7 @@ import FloatingCartButton from "@/components/cart/FloatingCartButton";
 import Footer from "@/components/layout/Footer";
 import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentBanner";
 import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
-import { shouldRetryApiQuery } from "@/lib/api";
+import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/api";
 import { loadDealDetailRoute } from "@/lib/routePreload";
 import { ResetRouteMetadata } from "@/hooks/usePageMeta";
 import "@/components/layout/desktop-rail.css";
@@ -73,7 +73,7 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 1000 * 60 * 5, // 5 minutes
       retry: shouldRetryApiQuery,
-      retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 4_000),
+      retryDelay: apiRetryDelay,
     },
   },
 });
