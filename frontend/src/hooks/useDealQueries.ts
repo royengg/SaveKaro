@@ -5,7 +5,7 @@ import {
   type InfiniteData,
   type QueryClient,
 } from "@tanstack/react-query";
-import api from "@/lib/api";
+import api, { isNotFoundError } from "@/lib/api";
 import type { Deal, DealRegion } from "@/store/filterStore";
 import {
   type DealsResponse,
@@ -206,19 +206,38 @@ export function useStoreDeals(options: {
   });
 }
 
+/**
+ * "missing" only when the server said the deal does not exist. "unavailable" when it could not be
+ * loaded and there is nothing to show; it recovers by itself on reconnect and on window focus.
+ */
+export type DealPageState = "ready" | "loading" | "missing" | "unavailable";
+
 export function useDeal(id: string) {
   const queryClient = useQueryClient();
+  const cachedDeal = findDealInCache(queryClient, id);
 
-  return useQuery<Deal, Error>({
+  const { data, error, isError, isPaused, isFetching, refetch } = useQuery<Deal, Error>({
     queryKey: ["deal", id],
     queryFn: async ({ signal }) => {
       const response = (await api.getDeal(id, signal)) as DealResponse;
       return response.data;
     },
     enabled: !!id,
-    placeholderData: findDealInCache(queryClient, id),
+    placeholderData: cachedDeal,
     staleTime: 1000 * 30,
   });
+
+  const missing = !id || isNotFoundError(error);
+  // A failed refresh keeps whatever is already known, including a card from a list.
+  const deal = missing ? undefined : data ?? cachedDeal;
+  const state: DealPageState = missing
+    ? "missing"
+    : deal
+      ? "ready"
+      : isError || isPaused
+        ? "unavailable"
+        : "loading";
+  return { deal, state, failed: isError, isPaused, isFetching, refetch };
 }
 
 export function useDealPriceHistory(
