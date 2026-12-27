@@ -8,7 +8,8 @@ interface PageMetaOptions {
   canonicalPath?: string;
   type?: "website" | "article";
   image?: string | null;
-  indexable?: boolean;
+  /** null when the server has not said yet: the current robots tag stays as it is. */
+  indexable?: boolean | null;
   enabled?: boolean;
   lastUpdated?: string;
 }
@@ -53,13 +54,27 @@ function buildAbsoluteUrl(path: string): string {
   return `${SITE_URL}${normalizedPath}`;
 }
 
+const ROBOTS = 'meta[name="robots"]';
+
 function setIndexability(indexable: boolean) {
-  const selector = 'meta[name="robots"]';
+  const robots = document.head.querySelector<HTMLMetaElement>(ROBOTS);
   if (indexable) {
-    document.head.querySelector(selector)?.remove();
+    robots?.remove();
+  } else if (robots?.content.includes("noindex")) {
+    // Keep the server's own directive.
+    robots.removeAttribute("data-provisional");
   } else {
     setMeta("name", "robots", "noindex");
   }
+}
+
+/**
+ * Between routes a page is noindex until it states its own decision. A page that could not load
+ * has no decision, and a temporary failure is not a reason for noindex, so it drops that tag.
+ * A noindex the server sent stays.
+ */
+export function clearProvisionalNoindex() {
+  document.head.querySelector(`${ROBOTS}[data-provisional]`)?.remove();
 }
 
 export function ResetRouteMetadata() {
@@ -73,7 +88,8 @@ export function ResetRouteMetadata() {
     document.head.querySelectorAll(
       '[data-page-schema], link[rel="canonical"], meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]',
     ).forEach((element) => element.remove());
-    setIndexability(false);
+    setMeta("name", "robots", "noindex");
+    document.head.querySelector(ROBOTS)?.setAttribute("data-provisional", "");
   }, [pathname]);
 
   return null;
@@ -95,7 +111,7 @@ export function usePageMeta({
   const path = location.pathname.replace(/\/+$/, "") || "/";
   const url = buildAbsoluteUrl(canonicalPath ?? path);
   const pageType = type ?? (path.startsWith("/guides/") ? "article" : "website");
-  const isIndexable = indexable ?? publicPaths.includes(canonicalPath ?? path);
+  const isIndexable = indexable === undefined ? publicPaths.includes(canonicalPath ?? path) : indexable;
   const imageUrl = buildAbsoluteUrl(image || "/og-image.webp");
 
   if (enabled) collectMetadata?.({ title: pageTitle, description, url, type: pageType, lastUpdated });
@@ -103,7 +119,7 @@ export function usePageMeta({
   useEffect(() => {
     if (!enabled) return;
     document.title = pageTitle;
-    setIndexability(isIndexable);
+    if (isIndexable !== null) setIndexability(isIndexable);
 
     const canonicalLink = ensureLink('link[rel="canonical"]', () => {
       const link = document.createElement("link");
