@@ -18,6 +18,7 @@ import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentB
 import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/api";
 import { loadDealDetailRoute } from "@/lib/routePreload";
+import { dropPrivateDealState } from "@/hooks/_dealCacheUtils";
 import { ResetRouteMetadata } from "@/hooks/usePageMeta";
 import "@/components/layout/desktop-rail.css";
 
@@ -100,9 +101,9 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
         "userStats",
         "preferences",
         "alerts",
-        "deal",
         "deals",
       ].forEach((key) => activeQueryClient.removeQueries({ queryKey: [key] }));
+      void dropPrivateDealState(activeQueryClient);
     };
     window.addEventListener("savekaro:auth-cleared", clearPrivateCache);
     return () => window.removeEventListener("savekaro:auth-cleared", clearPrivateCache);
@@ -116,8 +117,8 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
     if (previousIdentity.current === authIdentity) return;
 
     previousIdentity.current = authIdentity;
-    activeQueryClient.removeQueries({ queryKey: ["deal"] });
     activeQueryClient.removeQueries({ queryKey: ["deals"] });
+    void dropPrivateDealState(activeQueryClient);
   }, [activeQueryClient, authIdentity]);
 
   return <>{children}</>;
