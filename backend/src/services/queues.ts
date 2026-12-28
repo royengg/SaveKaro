@@ -157,6 +157,8 @@ export const clickTrackingQueue = new Queue<ClickTrackingJobData>(
   },
 );
 
+const retiredSubreddit = "dealsoffersfreebies";
+
 export function createScrapeWorker() {
   const worker = new Worker<ScrapeJobData>(
     QUEUE_NAMES.SCRAPE,
@@ -167,6 +169,12 @@ export function createScrapeWorker() {
         sort = "new",
         limit = BATCH_SIZES.REDDIT_POSTS_NEW,
       } = job.data;
+
+      // Existing retries and waiting jobs may outlive the retired schedule.
+      if (subreddit.toLowerCase() === retiredSubreddit) {
+        logger.info({ subreddit, jobId: job.id }, "Skipped retired subreddit");
+        return { savedCount: 0, postCount: 0, dealCount: 0 };
+      }
 
       logger.info(
         { subreddit, region, sort, limit, jobId: job.id },
@@ -509,7 +517,21 @@ export async function scheduleScrapeJobs() {
       })),
   );
 
-  for (const [index, { subreddit, region }] of subredditJobs.entries()) {
+  // BullMQ persists repeat schedules independently of the current config.
+  const retiredNames = new Set(["new", "rising", "hot"].flatMap(sort => [
+    `scrape-india-${retiredSubreddit}-${sort}`,
+    `scrape-${retiredSubreddit}-${sort}`,
+  ]));
+  for (const job of await scrapeQueue.getRepeatableJobs()) {
+    if (retiredNames.has(job.name.toLowerCase())) {
+      await scrapeQueue.removeRepeatableByKey(job.key);
+      logger.info({ name: job.name }, "Removed retired subreddit schedule");
+    }
+  }
+
+  for (const [position, { subreddit, region }] of subredditJobs.entries()) {
+    // Preserve cron patterns (part of BullMQ's repeat key) after removing slot 7.
+    const index = position >= 7 ? position + 1 : position;
     const jobSuffix = `${region.toLowerCase()}-${subreddit.toLowerCase()}`;
     const newPattern = buildRepeatPattern(15, index);
     const risingPattern = buildRepeatPattern(30, index * 2 + 5);

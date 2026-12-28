@@ -17,7 +17,6 @@ export const SUBREDDIT_CONFIG: Record<DealRegion, string[]> = {
     "IndiaDeals",
     "LaptopDealsIndia",
     "IndianBeautyDeals",
-    "dealsOffersFreebies",
     "SneakersOfferIndia",
     "IndianDealHunters",
     "LooteraShopper",
