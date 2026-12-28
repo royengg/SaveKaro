@@ -200,6 +200,7 @@ async function getAccessToken(): Promise<string> {
 }
 
 export interface RedditPost {
+  num_comments?: number;
   id: string;
   name: string; // Fullname (t3_id)
   title: string;

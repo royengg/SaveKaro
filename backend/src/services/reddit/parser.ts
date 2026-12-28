@@ -1466,25 +1466,29 @@ export async function parseRedditPosts(
   posts: RedditPost[],
   fetchComments?: (postId: string) => Promise<Array<RedditComment | string>>,
 ): Promise<ParsedDeal[]> {
+  // Overlap independent merchant lookups within a single scrape. Reddit
+  // requests still go through the shared serial request slot in client.ts.
   const deals: ParsedDeal[] = [];
-
-  for (const post of posts) {
-    try {
-      const comments =
-        fetchComments && shouldFetchCommentsForPost(post)
-          ? await fetchComments(post.id)
-          : [];
-      const deal = await parseRedditPost(post, comments);
-      if (deal) {
-        deals.push(deal);
+  for (let i = 0; i < posts.length; i += 4) {
+    const batch = posts.slice(i, i + 4);
+    const results = await Promise.allSettled(
+      batch.map(async (post) => {
+        const comments =
+          fetchComments && shouldFetchCommentsForPost(post)
+            ? await fetchComments(post.id)
+            : [];
+        return parseRedditPost(post, comments);
+      }),
+    );
+    // Drain in-flight work before a retry and preserve listing order.
+    for (const [index, result] of results.entries()) {
+      if (result.status === "rejected") {
+        logger.error({ error: result.reason, postId: batch[index].id }, "Failed to parse post");
+        throw result.reason;
       }
-    } catch (err) {
-      logger.error({ error: err, postId: post.id }, "Failed to parse post");
-      // A retryable processing failure is not an intentional non-deal filter.
-      throw err;
+      if (result.value) deals.push(result.value);
     }
   }
-
   return deals;
 }
 
