@@ -3,6 +3,7 @@ import { RedditPost, type RedditComment } from "./client";
 import logger from "../../lib/logger";
 import { preferModernImageUrl } from "../../lib/image";
 import { normalizeHost } from "../../lib/url";
+import { resolveAmazonProductUrl } from "../amazon-url-service";
 
 // Store patterns for e-commerce sites (India + International)
 const STORE_PATTERNS: Record<string, RegExp[]> = {
@@ -15,6 +16,7 @@ const STORE_PATTERNS: Record<string, RegExp[]> = {
     /amazon\.ca/i,
     /amazon\.com\.au/i,
     /amzn\.(?:to|com|in|co\.uk|de|ca|com\.au)/i,
+    /^https?:\/\/(?:www\.)?(?:a\.co|link\.amazon)\//i,
   ],
   Steam: [/store\.steampowered\.com/i, /steampowered\.com/i],
   "Epic Games": [/epicgames\.com/i, /store\.epicgames\.com/i],
@@ -479,6 +481,8 @@ const KNOWN_STORE_DOMAINS = [
   "amzn.de",
   "amzn.ca",
   "amzn.com.au",
+  "a.co",
+  "link.amazon",
   "steampowered.com",
   "epicgames.com",
   "gog.com",
@@ -1338,7 +1342,8 @@ export async function parseRedditPost(
   }
 
   const selectedUrl = await selectBestProductUrl(post, parsedComments);
-  const { productUrl, store } = selectedUrl;
+  const { store } = selectedUrl;
+  let { productUrl } = selectedUrl;
   const { dealPrice, originalPrice, currency } = extractPrices(fullText);
   const discountPercent = extractDiscount(fullText, dealPrice, originalPrice);
   const categorySlug = detectCategory(fullText);
@@ -1422,6 +1427,10 @@ export async function parseRedditPost(
     );
     return null;
   }
+
+  // Only accepted deals pay for this lookup. Resolving first means the image
+  // comes from the product page, not from the short link.
+  productUrl = await resolveAmazonProductUrl(productUrl);
 
   // Async image extraction
   const imageUrl = await extractImageUrl(post, productUrl);

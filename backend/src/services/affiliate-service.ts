@@ -1,4 +1,5 @@
 import logger from "../lib/logger";
+import { isAmazonShortHost } from "../lib/url";
 
 
 interface StoreConfig {
@@ -7,9 +8,6 @@ interface StoreConfig {
   inject: (url: URL, region?: string) => void;
 }
 
-const AMAZON_REDIRECT_HOST_PATTERN =
-  /^amzn\.(?:to|com|in|co\.uk|de|ca|com\.au)$/i;
-
 const STORE_CONFIGS: StoreConfig[] = [
   {
     fragment: "amazon",
@@ -17,19 +15,19 @@ const STORE_CONFIGS: StoreConfig[] = [
     inject: (url, region?: string) => {
       // If hostname is explicitly amazon.in → India tag
       // If hostname is explicitly amazon.ca → Canada tag
-      // If hostname is an amzn.* redirect and region is INDIA → India tag
-      // If hostname is an amzn.* redirect and region is CANADA → Canada tag
+      // If hostname is an Amazon short link and region is INDIA → India tag
+      // If hostname is an Amazon short link and region is CANADA → Canada tag
       // Everything else → US tag
       const normalizedHost = url.hostname.replace(/^www\./i, "").toLowerCase();
       const isIndia =
         normalizedHost.includes("amazon.in") ||
         normalizedHost === "amzn.in" ||
-        (AMAZON_REDIRECT_HOST_PATTERN.test(normalizedHost) &&
+        (isAmazonShortHost(normalizedHost) &&
           region === "INDIA");
       const isCanada =
         normalizedHost.includes("amazon.ca") ||
         normalizedHost === "amzn.ca" ||
-        (AMAZON_REDIRECT_HOST_PATTERN.test(normalizedHost) &&
+        (isAmazonShortHost(normalizedHost) &&
           region === "CANADA");
       const tag = isIndia
         ? (process.env.AMAZON_IN_AFFILIATE_TAG ?? "savekaro0c-21")
@@ -172,7 +170,7 @@ export function injectAffiliateTag(
     const hostname = url.hostname.replace(/^www\./i, "").toLowerCase();
     const isAmazonHost =
       hostname.includes("amazon.") ||
-      AMAZON_REDIRECT_HOST_PATTERN.test(hostname);
+      isAmazonShortHost(hostname);
 
     const config = STORE_CONFIGS.find(
       ({ fragment }) =>
