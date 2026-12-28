@@ -11,6 +11,7 @@ import {
   fetchSubredditPosts,
   type RedditPost,
 } from "./reddit/client";
+import { createCommentCache } from "./reddit/comment-cache";
 import { parseRedditPosts } from "./reddit/parser";
 import { DealManager } from "./deal-manager";
 import { GamificationService } from "./gamification";
@@ -160,6 +161,7 @@ export const clickTrackingQueue = new Queue<ClickTrackingJobData>(
 const retiredSubreddit = "dealsoffersfreebies";
 
 export function createScrapeWorker() {
+  const commentsFor = createCommentCache();
   const worker = new Worker<ScrapeJobData>(
     QUEUE_NAMES.SCRAPE,
     async (job: Job<ScrapeJobData>) => {
@@ -194,8 +196,11 @@ export function createScrapeWorker() {
         }
         logger.info({ subreddit, postCount: posts.length }, "Fetched posts");
 
+        const counts = new Map(posts.map((post) => [post.id, post.num_comments]));
         const commentFetcher = (postId: string) =>
-          fetchPostComments(subreddit, postId, BATCH_SIZES.REDDIT_COMMENTS);
+          commentsFor(postId, counts.get(postId), () =>
+            fetchPostComments(subreddit, postId, BATCH_SIZES.REDDIT_COMMENTS),
+          );
         const deals = await parseRedditPosts(posts, commentFetcher);
         logger.info({ subreddit, dealCount: deals.length }, "Parsed deals");
 

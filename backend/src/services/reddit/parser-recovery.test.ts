@@ -121,3 +121,19 @@ test("scraped deal text repairs unpaired surrogates from the source", async () =
   expect(deals[0]?.title).toBe("Laptop deal ₹999 �");
   expect(deals[0]?.description).toBe("Community description �");
 });
+
+test("bounds parallel lookups and preserves listing order despite varying latency", async () => {
+  let active = 0;
+  let peak = 0;
+  const posts = Array.from({ length: 9 }, (_, i) => ({
+    ...post, id: String(i), thumbnail: "https://images.example.test/laptop.webp",
+  }));
+  const result = await parseRedditPosts(posts, async (id) => {
+    peak = Math.max(peak, ++active);
+    await Bun.sleep(10 - Number(id));
+    active--;
+    return ["https://amazon.in/dp/B012345678"];
+  });
+  expect(peak).toBe(4);
+  expect(result.map((d) => d.redditPostId)).toEqual(posts.map((p) => p.id));
+});
