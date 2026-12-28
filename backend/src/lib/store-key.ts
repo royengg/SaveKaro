@@ -1,3 +1,5 @@
+import { isAmazonShortHost } from "./url";
+
 const STORE_KEY_ALIASES: Array<{ key: string; aliases: string[] }> = [
   { key: "amazon", aliases: ["amazon", "amzn"] },
   { key: "myntra", aliases: ["myntra", "myntr"] },
@@ -98,6 +100,7 @@ export function getCanonicalStoreKey(params: {
 
   try {
     const hostname = new URL(params.productUrl).hostname;
+    if (isAmazonShortHost(hostname.replace(/^www\./i, ""))) return "amazon";
     const hostToken = extractRegistrableDomainToken(hostname);
     return resolveAliasStoreKey(hostToken);
   } catch {

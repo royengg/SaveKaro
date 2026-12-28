@@ -158,7 +158,11 @@ export const clickTrackingQueue = new Queue<ClickTrackingJobData>(
   },
 );
 
-const retiredSubreddit = "dealsoffersfreebies";
+const retiredSubreddits = new Set([
+  "dealsoffersfreebies",
+  "indiadeals",
+  "dailydealscanada",
+]);
 
 export function createScrapeWorker() {
   const commentsFor = createCommentCache();
@@ -173,7 +177,7 @@ export function createScrapeWorker() {
       } = job.data;
 
       // Existing retries and waiting jobs may outlive the retired schedule.
-      if (subreddit.toLowerCase() === retiredSubreddit) {
+      if (retiredSubreddits.has(subreddit.toLowerCase())) {
         logger.info({ subreddit, jobId: job.id }, "Skipped retired subreddit");
         return { savedCount: 0, postCount: 0, dealCount: 0 };
       }
@@ -522,25 +526,15 @@ export async function scheduleScrapeJobs() {
       })),
   );
 
-  // BullMQ persists repeat schedules independently of the current config.
-  const retiredNames = new Set(["new", "rising", "hot"].flatMap(sort => [
-    `scrape-india-${retiredSubreddit}-${sort}`,
-    `scrape-${retiredSubreddit}-${sort}`,
-  ]));
-  for (const job of await scrapeQueue.getRepeatableJobs()) {
-    if (retiredNames.has(job.name.toLowerCase())) {
-      await scrapeQueue.removeRepeatableByKey(job.key);
-      logger.info({ name: job.name }, "Removed retired subreddit schedule");
-    }
-  }
-
-  for (const [position, { subreddit, region }] of subredditJobs.entries()) {
-    // Preserve cron patterns (part of BullMQ's repeat key) after removing slot 7.
-    const index = position >= 7 ? position + 1 : position;
+  const wantedSchedules = new Set<string>();
+  for (const [index, { subreddit, region }] of subredditJobs.entries()) {
     const jobSuffix = `${region.toLowerCase()}-${subreddit.toLowerCase()}`;
     const newPattern = buildRepeatPattern(15, index);
     const risingPattern = buildRepeatPattern(30, index * 2 + 5);
     const hotPattern = buildRepeatPattern(60, index * 4 + 11);
+    wantedSchedules.add(`scrape-${jobSuffix}-new ${newPattern}`);
+    wantedSchedules.add(`scrape-${jobSuffix}-rising ${risingPattern}`);
+    wantedSchedules.add(`scrape-${jobSuffix}-hot ${hotPattern}`);
 
     // Cleanup pre-region job IDs from older deployments to prevent duplicate runs.
     await removeLegacyRepeatableJob(
@@ -611,6 +605,19 @@ export async function scheduleScrapeJobs() {
         jobId: `scrape-${jobSuffix}-hot-repeat`,
       },
     );
+  }
+
+  // BullMQ keeps schedules after they leave the config, and stores the cron
+  // pattern in their key. Adding or removing a subreddit moves the ones after
+  // it to new minutes, so drop every schedule this run did not ask for.
+  for (const job of await scrapeQueue.getRepeatableJobs()) {
+    if (!wantedSchedules.has(`${job.name} ${job.pattern}`)) {
+      await scrapeQueue.removeRepeatableByKey(job.key);
+      logger.info(
+        { name: job.name, pattern: job.pattern },
+        "Removed outdated scrape schedule",
+      );
+    }
   }
 
   logger.info({ subredditJobs }, "Scheduled scrape jobs for new/rising/hot");

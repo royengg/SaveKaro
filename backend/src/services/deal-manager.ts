@@ -21,6 +21,8 @@ const SHORTENER_DOMAINS = [
   "amzn.de",
   "amzn.ca",
   "amzn.com.au",
+  "a.co",
+  "link.amazon",
   "bit.ly",
   "tinyurl.com",
   "rb.gy",

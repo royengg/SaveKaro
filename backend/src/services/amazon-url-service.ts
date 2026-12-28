@@ -1,11 +1,9 @@
 import { createHash } from "node:crypto";
 import logger from "../lib/logger";
 import { cacheGet, cacheSet } from "../lib/cache";
-import { normalizeHost } from "../lib/url";
+import { isAmazonShortHost, normalizeHost } from "../lib/url";
 
 const AMAZON_HOST_PATTERN = /(^|\.)amazon\./i;
-const AMAZON_REDIRECT_HOST_PATTERN =
-  /^amzn\.(?:to|com|in|co\.uk|de|ca|com\.au)$/i;
 const RESOLVED_URL_CACHE_TTL_SECONDS = 24 * 60 * 60;
 const UNRESOLVED_URL_CACHE_TTL_SECONDS = 5 * 60;
 const HEAD_REQUEST_BUDGET_MS = 1500;
@@ -14,10 +12,6 @@ const inFlightResolutions = new Map<string, Promise<string>>();
 
 function isAmazonHost(host: string): boolean {
   return AMAZON_HOST_PATTERN.test(host);
-}
-
-export function isAmazonRedirectHost(host: string): boolean {
-  return AMAZON_REDIRECT_HOST_PATTERN.test(host);
 }
 
 async function followRedirects(
@@ -128,7 +122,7 @@ export async function resolveAmazonProductUrl(
     return rawUrl;
   }
 
-  if (!isAmazonRedirectHost(host)) {
+  if (!isAmazonShortHost(host)) {
     return rawUrl;
   }
 

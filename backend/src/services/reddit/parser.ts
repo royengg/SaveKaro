@@ -1,8 +1,11 @@
 import * as cheerio from "cheerio";
+import type { DealRegion } from "@prisma/client";
+import { SUBREDDIT_CONFIG } from "../../config/constants";
 import { RedditPost, type RedditComment } from "./client";
 import logger from "../../lib/logger";
 import { preferModernImageUrl } from "../../lib/image";
 import { normalizeHost } from "../../lib/url";
+import { resolveAmazonProductUrl } from "../amazon-url-service";
 
 // Store patterns for e-commerce sites (India + International)
 const STORE_PATTERNS: Record<string, RegExp[]> = {
@@ -15,6 +18,7 @@ const STORE_PATTERNS: Record<string, RegExp[]> = {
     /amazon\.ca/i,
     /amazon\.com\.au/i,
     /amzn\.(?:to|com|in|co\.uk|de|ca|com\.au)/i,
+    /^https?:\/\/(?:www\.)?(?:a\.co|link\.amazon)\//i,
   ],
   Steam: [/store\.steampowered\.com/i, /steampowered\.com/i],
   "Epic Games": [/epicgames\.com/i, /store\.epicgames\.com/i],
@@ -275,23 +279,23 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
 
 // Currency patterns for international price detection
 const CURRENCY_PATTERNS: { currency: string; patterns: RegExp[] }[] = [
-  { currency: "USD", patterns: [/\$\s*([\d,]+(?:\.\d{2})?)/] },
-  { currency: "EUR", patterns: [/€\s*([\d,]+(?:\.\d{2})?)/] },
-  { currency: "GBP", patterns: [/£\s*([\d,]+(?:\.\d{2})?)/] },
+  { currency: "USD", patterns: [/\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/] },
+  { currency: "EUR", patterns: [/€\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/] },
+  { currency: "GBP", patterns: [/£\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/] },
   {
     currency: "CAD",
-    patterns: [/C\$\s*([\d,]+(?:\.\d{2})?)/i, /CAD\s*([\d,]+(?:\.\d{2})?)/i],
+    patterns: [/C\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i, /\bCAD\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i],
   },
   {
     currency: "AUD",
-    patterns: [/A\$\s*([\d,]+(?:\.\d{2})?)/i, /AUD\s*([\d,]+(?:\.\d{2})?)/i],
+    patterns: [/A\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i, /\bAUD\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i],
   },
   {
     currency: "INR",
     patterns: [
-      /₹\s*([\d,]+(?:\.\d{2})?)/,
-      /Rs\.?\s*([\d,]+(?:\.\d{2})?)/i,
-      /INR\s*([\d,]+(?:\.\d{2})?)/i,
+      /₹\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/,
+      /\bRs\.?\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i,
+      /\bINR\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i,
     ],
   },
 ];
@@ -343,6 +347,12 @@ interface SelectedProductUrl {
   hadExternalCandidate: boolean;
 }
 
+// "27,990" or "30k"
+function parseAmount(raw: string): number {
+  const amount = parseFloat(raw.replace(/,/g, ""));
+  return /k$/i.test(raw) ? Math.round(amount * 1000) : amount;
+}
+
 // Extract price and currency from text
 function extractPriceWithCurrency(text: string): {
   price: number | null;
@@ -352,7 +362,7 @@ function extractPriceWithCurrency(text: string): {
     for (const pattern of patterns) {
       const match = text.match(pattern);
       if (match) {
-        const price = parseFloat(match[1].replace(/,/g, ""));
+        const price = parseAmount(match[1]);
         if (!isNaN(price) && price > 0 && price < 10000000) {
           return { price, currency };
         }
@@ -392,7 +402,7 @@ function extractPrices(text: string): {
     },
     {
       pattern:
-        /Rs\.?\s*([\d,]+).*?(?:mrp|was|from|original|reg).*?Rs\.?\s*([\d,]+)/i,
+        /\bRs\.?\s*([\d,]+).*?(?:mrp|was|from|original|reg).*?\bRs\.?\s*([\d,]+)/i,
       currency: "INR",
     },
   ];
@@ -415,6 +425,57 @@ function extractPrices(text: string): {
 
   const { price, currency } = extractPriceWithCurrency(text);
   return { dealPrice: price, originalPrice: null, currency };
+}
+
+// "$705 - $110 = $595": list price, then the price after the discount.
+const PRICE_SUM_PATTERN =
+  /\$\s*([\d,]+(?:\.\d{1,2})?)\s*[-–]\s*\$?\s*[\d,]+(?:\.\d{1,2})?\s*=\s*\$?\s*([\d,]+(?:\.\d{1,2})?)/;
+
+// Indian posts often leave out the rupee sign: "@27,990", "at 799", "at 30k".
+// The number must stand alone, so "at 144Hz", "@ 50%" and "at 10:30" do not match.
+const BARE_RUPEE_PATTERN =
+  /(?:@\s*(?=\d{2})|\bat\s+(?:just\s+)?(?=\d{3}|\d{1,2},\d|\d+k\b))(\d[\d,]*(?:\.\d{1,2})?k?)(?![\w%:]|[.,]\d|\s*(?:%|(?:rs)?[a-z]*hz\b|am\b|pm\b))/i;
+
+// Money taken off the price is not the price: "₹2000 Coupon", "₹1,390 Off".
+const AMOUNT_OFF_PATTERN =
+  /(?:₹|\bRs\.?|\bINR|[$€£])\s*[\d,]+(?:\.\d{1,2})?k?\s*(?:\/-\s*)?(?:instant\s+|extra\s+|bank\s+)*(?:off|coupon|cashback|cb|discount)\b/gi;
+
+// Order limits are not prices either: "orders above ₹999", "min order ₹500".
+const ORDER_LIMIT_PATTERN =
+  /\b(?:above|over|min(?:imum)?(?:\s+(?:order|spend|purchase))?(?:\s+of)?)\s*(?:₹|\bRs\.?|\bINR|[$€£])\s*[\d,]+(?:\.\d{1,2})?/gi;
+
+const removeNonPrices = (text: string) =>
+  text.replace(AMOUNT_OFF_PATTERN, " ").replace(ORDER_LIMIT_PATTERN, " ");
+
+/**
+ * The prices to show. The title is the author's own statement of the price, so
+ * it wins over the body. Discounts and order limits never count.
+ */
+function extractDealPrices(title: string, body: string, region: DealRegion | null) {
+  const sum = title.match(PRICE_SUM_PATTERN);
+  if (sum) {
+    return {
+      dealPrice: parseAmount(sum[2]),
+      originalPrice: parseAmount(sum[1]),
+      currency: "USD",
+    };
+  }
+
+  const cleanedTitle = removeNonPrices(title);
+  const cleanedBody = removeNonPrices(body);
+  const fromTitle = extractPrices(cleanedTitle);
+  if (fromTitle.dealPrice) {
+    // The body may add the list price, as long as it agrees on the deal price.
+    const combined = extractPrices(`${cleanedTitle} ${cleanedBody}`);
+    return combined.dealPrice === fromTitle.dealPrice ? combined : fromTitle;
+  }
+
+  const bare = region === "INDIA" ? cleanedTitle.match(BARE_RUPEE_PATTERN) : null;
+  if (bare) {
+    return { dealPrice: parseAmount(bare[1]), originalPrice: null, currency: "INR" };
+  }
+
+  return extractPrices(cleanedBody);
 }
 
 // Extract discount percentage
@@ -479,6 +540,8 @@ const KNOWN_STORE_DOMAINS = [
   "amzn.de",
   "amzn.ca",
   "amzn.com.au",
+  "a.co",
+  "link.amazon",
   "steampowered.com",
   "epicgames.com",
   "gog.com",
@@ -620,7 +683,8 @@ const SUBREDDIT_MIN_SIGNAL_SCORE: Record<string, number> = {
   greatindiadeals: 5,
   stealdealsindia: 5,
   indiangenericdeals: 5,
-  indiadeals: 5,
+  topdealsforindians: 5,
+  topdealsfinder: 5,
   laptopdealsindia: 5,
   indianbeautydeals: 5,
   indiandealhunters: 5,
@@ -628,13 +692,15 @@ const SUBREDDIT_MIN_SIGNAL_SCORE: Record<string, number> = {
   videogamedealscanada: 5,
   topdealscanada: 5,
   shopcanada: 5,
-  dailydealscanada: 5,
+  bapcsalescanada: 5,
   deals: 5,
   buildapcsales: 4,
   gamedeals: 4,
   dealsreddit: 5,
   freegamefindings: 4,
   frugalmalefashion: 5,
+  consoledeals: 5,
+  ps5deals: 5,
 };
 
 const DEFAULT_MIN_SIGNAL_SCORE = 5;
@@ -765,6 +831,14 @@ function containsAnyPattern(
 function extractSubredditFromPermalink(permalink: string): string | null {
   const match = permalink.match(/\/r\/([^/]+)\//i);
   return match?.[1]?.toLowerCase() ?? null;
+}
+
+function getSubredditRegion(subreddit: string | null): DealRegion | null {
+  if (!subreddit) return null;
+  const match = Object.entries(SUBREDDIT_CONFIG).find(([, names]) =>
+    names.some((name) => name.toLowerCase() === subreddit),
+  );
+  return (match?.[0] as DealRegion | undefined) ?? null;
 }
 
 function getMinSignalScoreForSubreddit(subreddit: string | null): number {
@@ -1260,6 +1334,9 @@ async function fetchOgImage(url: string): Promise<string | null> {
   }
 }
 
+// Reddit shows this Amazon logo as the preview for many Amazon links.
+const AMAZON_LOGO_PREVIEW = "wyRlnnC4nIHWRfWMUIBnHvHMsP98N9mROJtKXbnwKWI";
+
 // Extract best image URL from post
 async function extractImageUrl(
   post: RedditPost,
@@ -1267,8 +1344,14 @@ async function extractImageUrl(
 ): Promise<string | null> {
   let imageUrl: string | null = null;
 
+  // Without an image the merchant image worker finds the real product photo.
+  const isLogo = Boolean(
+    post.preview?.images?.[0]?.source.url.includes(AMAZON_LOGO_PREVIEW) ||
+      post.thumbnail?.includes(AMAZON_LOGO_PREVIEW),
+  );
+
   // Try preview images first
-  if (post.preview?.images?.[0]) {
+  if (!isLogo && post.preview?.images?.[0]) {
     const image = post.preview.images[0];
     const resolution = image.resolutions.find(
       (r) => r.width >= 300 && r.width <= 800,
@@ -1281,7 +1364,7 @@ async function extractImageUrl(
   }
 
   // Try thumbnail
-  if (!imageUrl && post.thumbnail && post.thumbnail.startsWith("http")) {
+  if (!isLogo && !imageUrl && post.thumbnail && post.thumbnail.startsWith("http")) {
     imageUrl = post.thumbnail;
   }
 
@@ -1338,8 +1421,13 @@ export async function parseRedditPost(
   }
 
   const selectedUrl = await selectBestProductUrl(post, parsedComments);
-  const { productUrl, store } = selectedUrl;
-  const { dealPrice, originalPrice, currency } = extractPrices(fullText);
+  const { store } = selectedUrl;
+  let { productUrl } = selectedUrl;
+  const { dealPrice, originalPrice, currency } = extractDealPrices(
+    post.title,
+    post.selftext,
+    getSubredditRegion(subreddit),
+  );
   const discountPercent = extractDiscount(fullText, dealPrice, originalPrice);
   const categorySlug = detectCategory(fullText);
 
@@ -1350,7 +1438,8 @@ export async function parseRedditPost(
     selectedUrl,
     productUrl,
     store,
-    dealPrice,
+    // Any amount, even only a coupon, is evidence that this is a deal.
+    dealPrice: dealPrice ?? extractPrice(fullText),
     originalPrice,
     discountPercent,
   });
@@ -1422,6 +1511,10 @@ export async function parseRedditPost(
     );
     return null;
   }
+
+  // Only accepted deals pay for this lookup. Resolving first means the image
+  // comes from the product page, not from the short link.
+  productUrl = await resolveAmazonProductUrl(productUrl);
 
   // Async image extraction
   const imageUrl = await extractImageUrl(post, productUrl);
