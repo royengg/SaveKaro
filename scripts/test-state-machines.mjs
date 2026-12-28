@@ -21,6 +21,7 @@ const suites = [
   ["backend", "src/services/alert-matcher-transitions.test.ts"],
   ["backend", "src/services/scrape-alert-transitions.test.ts"],
   ["backend", "src/services/scraper-recovery.test.ts"],
+  ["backend", "src/services/scrape-schedule.test.ts"],
   ["backend", "src/services/reddit/parser-recovery.test.ts"],
   ["backend", "src/services/reddit/parser-amazon-links.test.ts"],
   ["backend", "src/services/reddit/client-recovery.test.ts"],
