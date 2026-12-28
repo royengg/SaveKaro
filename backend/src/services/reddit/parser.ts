@@ -623,7 +623,6 @@ const SUBREDDIT_MIN_SIGNAL_SCORE: Record<string, number> = {
   indiadeals: 5,
   laptopdealsindia: 5,
   indianbeautydeals: 5,
-  dealsoffersfreebies: 7,
   indiandealhunters: 5,
   canadadeals: 5,
   videogamedealscanada: 5,
