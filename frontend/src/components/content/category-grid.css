@@ -34,7 +34,7 @@
     transform: rotate(var(--art-tilt, 0deg));
     pointer-events: none;
   }
-  .category-tile-art[data-slug="beauty"] { --art-tilt: 14deg; right: 34px; bottom: 18px; height: 62%; }
+  .category-tile-art[data-slug="beauty"] { --art-tilt: 14deg; right: 36px; bottom: 26px; height: 62%; }
   .category-tile-art[data-slug="travel"] { height: 66%; }
   .dark .category-tile-art { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.45)) drop-shadow(0 8px 12px rgb(0 0 0 / 0.4)); }
   .category-tile-name {
