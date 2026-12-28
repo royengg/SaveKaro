@@ -284,18 +284,18 @@ const CURRENCY_PATTERNS: { currency: string; patterns: RegExp[] }[] = [
   { currency: "GBP", patterns: [/£\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/] },
   {
     currency: "CAD",
-    patterns: [/C\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i, /CAD\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i],
+    patterns: [/C\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i, /\bCAD\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i],
   },
   {
     currency: "AUD",
-    patterns: [/A\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i, /AUD\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i],
+    patterns: [/A\$\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i, /\bAUD\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i],
   },
   {
     currency: "INR",
     patterns: [
       /₹\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/,
-      /Rs\.?\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i,
-      /INR\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i,
+      /\bRs\.?\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i,
+      /\bINR\s*([\d,]+(?:\.\d{1,2})?(?:[kK]\b)?)/i,
     ],
   },
 ];
@@ -402,7 +402,7 @@ function extractPrices(text: string): {
     },
     {
       pattern:
-        /Rs\.?\s*([\d,]+).*?(?:mrp|was|from|original|reg).*?Rs\.?\s*([\d,]+)/i,
+        /\bRs\.?\s*([\d,]+).*?(?:mrp|was|from|original|reg).*?\bRs\.?\s*([\d,]+)/i,
       currency: "INR",
     },
   ];

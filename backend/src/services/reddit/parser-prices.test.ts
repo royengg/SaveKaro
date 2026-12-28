@@ -47,6 +47,7 @@ test.each([
   ["Wi-Fi Range Extender (2.4 GHz) @1299.", "", 1299],
   ["2.5g 995 Gold Ring for ~₹36.6K", "", 36600],
   ["Women’s Handbag at Rs.255.", "", 255],
+  ["PNG Jewellers 2.5 g Gold Ring 24 kt (995) at 37,848*", "₹3000 Off with SBI Card", 37848],
 ])("reads the Indian price in %s", async (title, body, price) => {
   expect(await parse("topdealsforindians", title, body)).toMatchObject({
     dealPrice: price,
