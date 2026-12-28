@@ -14,19 +14,20 @@ export const SUBREDDIT_CONFIG: Record<DealRegion, string[]> = {
     "GreatIndiaDeals",
     "StealDealsIndia",
     "IndianGenericDeals",
-    "IndiaDeals",
     "LaptopDealsIndia",
     "IndianBeautyDeals",
     "SneakersOfferIndia",
     "IndianDealHunters",
     "LooteraShopper",
+    "topdealsforindians",
+    "topdealsfinder",
   ],
   CANADA: [
     "canadadeals",
     "VideoGameDealsCanada",
     "TopDealsCanada",
     "ShopCanada",
-    "DailyDealsCanada",
+    "bapcsalescanada",
   ],
   WORLD: [
     "deals",
@@ -35,6 +36,8 @@ export const SUBREDDIT_CONFIG: Record<DealRegion, string[]> = {
     "DealsReddit",
     "FreeGameFindings",
     "frugalmalefashion",
+    "consoledeals",
+    "PS5Deals",
   ],
 };
 

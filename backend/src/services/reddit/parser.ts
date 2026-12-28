@@ -624,7 +624,8 @@ const SUBREDDIT_MIN_SIGNAL_SCORE: Record<string, number> = {
   greatindiadeals: 5,
   stealdealsindia: 5,
   indiangenericdeals: 5,
-  indiadeals: 5,
+  topdealsforindians: 5,
+  topdealsfinder: 5,
   laptopdealsindia: 5,
   indianbeautydeals: 5,
   indiandealhunters: 5,
@@ -632,13 +633,15 @@ const SUBREDDIT_MIN_SIGNAL_SCORE: Record<string, number> = {
   videogamedealscanada: 5,
   topdealscanada: 5,
   shopcanada: 5,
-  dailydealscanada: 5,
+  bapcsalescanada: 5,
   deals: 5,
   buildapcsales: 4,
   gamedeals: 4,
   dealsreddit: 5,
   freegamefindings: 4,
   frugalmalefashion: 5,
+  consoledeals: 5,
+  ps5deals: 5,
 };
 
 const DEFAULT_MIN_SIGNAL_SCORE = 5;
