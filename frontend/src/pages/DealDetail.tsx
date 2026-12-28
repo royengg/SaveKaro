@@ -1,17 +1,17 @@
 import { useDealImage } from "@/hooks/useDealImage";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useInView } from "react-intersection-observer";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowUp,
   Clock,
+  ExternalLink,
+  LineChart,
+  SearchX,
   Store,
   Tag,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import {
   useDeal,
   useDealPriceHistory,
@@ -21,24 +21,23 @@ import {
 } from "@/hooks/useDeals";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
-import { useFilterStore } from "@/store/filterStore";
 import { useDealCartStore } from "@/store/dealCartStore";
 import { useUiStore } from "@/store/uiStore";
 import { toast } from "sonner";
-import Header from "@/components/layout/Header";
+import { PageShell } from "@/components/layout/PageShell";
+import { EmptyState } from "@/components/layout/page-kit";
 import AffiliateDisclosureNote from "@/components/legal/AffiliateDisclosureNote";
 import CommentsSection from "@/components/deals/CommentsSection";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { dealMetaDescription, dealPageTitle } from "@savekaro/content/deal-seo";
 import { DealActionButtons } from "@/components/deals/DealActionButtons";
-import { DealDetailSidebar } from "@/components/deals/DealDetailSidebar";
 import { MobilePurchaseCta } from "@/components/deals/MobilePurchaseCta";
 import {
   createDescriptionPreview,
   renderLinkedDescription,
 } from "@/components/deals/DealDescriptionUtils";
 import { captureEvent, getDealEventProperties } from "@/lib/analytics/events";
-import { PageBackButton } from "@/components/navigation/PageBackButton";
+import "@/components/deals/deal-detail.css";
 
 const PriceHistoryChart = lazy(
   () => import("@/components/deals/PriceHistoryChart"),
@@ -87,7 +86,6 @@ export default function DealDetail() {
       threshold: 0,
     });
   const { isAuthenticated } = useAuthStore();
-  const { resetFilters } = useFilterStore();
   const isMobileNavMenuOpen = useUiStore((state) => state.isMobileNavMenuOpen);
   const voteMutation = useVoteDeal();
   const saveMutation = useSaveDeal();
@@ -176,39 +174,34 @@ export default function DealDetail() {
 
   if (isLoading) {
     return (
-      <div className="bg-background">
-        <Header />
-        <main className="mx-auto max-w-7xl px-4 py-5 pb-8 md:pb-10">
-          <PageBackButton to="/" onClick={resetFilters} />
-
-          <div className="mt-4 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="space-y-6">
-              <Skeleton className="aspect-[4/3] rounded-2xl" />
-              <Skeleton className="h-64 rounded-2xl" />
-              <Skeleton className="h-56 rounded-2xl" />
-            </div>
-            <Skeleton className="h-[420px] rounded-2xl" />
+      <PageShell width="wide">
+        <div className="deal-layout" role="status" aria-label="Loading deal">
+          <Skeleton className="deal-media rounded-[20px]" />
+          <div className="deal-summary page-panel space-y-4 p-5 md:p-6">
+            <Skeleton className="h-6 w-2/3 rounded-full" />
+            <Skeleton className="h-16 w-full rounded-xl" />
+            <Skeleton className="h-9 w-2/5 rounded-xl" />
+            <Skeleton className="h-11 w-full rounded-lg" />
+            <Skeleton className="h-[60px] w-full rounded-[14px]" />
           </div>
-        </main>
-      </div>
+          <Skeleton className="h-64 rounded-[20px]" />
+        </div>
+      </PageShell>
     );
   }
 
   if (error || !deal) {
     return (
-      <div className="bg-background">
-        <Header />
-        <main className="mx-auto max-w-4xl px-4 py-5 pb-8 md:pb-10">
-          <PageBackButton to="/" onClick={resetFilters} />
-
-          <div className="py-8 text-center">
-            <h1 className="text-2xl font-bold mb-4">Deal not found</h1>
-            <p className="text-muted-foreground mb-6">
-              This deal may have been removed or the link is incorrect.
-            </p>
-          </div>
-        </main>
-      </div>
+      <PageShell>
+        <EmptyState
+          as="h1"
+          icon={SearchX}
+          accent="trending"
+          title="Deal not found"
+          body="This deal may have been removed or the link is incorrect."
+          action={<Link to="/" className="deal-action">Browse deals</Link>}
+        />
+      </PageShell>
     );
   }
 
@@ -223,316 +216,142 @@ export default function DealDetail() {
     return `${getCurrencySymbol(deal.currency)}${value.toLocaleString(locale)}`;
   };
 
-  const pricePoints = priceHistory
-    .map((entry) => Number.parseFloat(entry.price))
-    .filter((value) => Number.isFinite(value));
-
-  const latestTrackedPrice = pricePoints.length
-    ? pricePoints[pricePoints.length - 1]
-    : null;
-  const lowestTrackedPrice = pricePoints.length
-    ? Math.min(...pricePoints)
-    : null;
-  const trackerDelta =
-    latestTrackedPrice !== null && lowestTrackedPrice !== null
-      ? latestTrackedPrice - lowestTrackedPrice
-      : null;
   const fullDescription = deal.description?.trim() || "";
   const hasLongDescription = fullDescription.length > 360;
   const visibleDescription =
     hasLongDescription && !isDescriptionExpanded
       ? createDescriptionPreview(fullDescription, 360)
       : fullDescription;
+  const storeUrl = deal.affiliateUrl ?? deal.productUrl;
+  const savings =
+    originalPrice && dealPrice && originalPrice > dealPrice ? originalPrice - dealPrice : null;
+
   return (
-    <div className="bg-background">
-      <Header />
-      <div>
-        <main className="max-w-7xl mx-auto px-4 py-5 pb-8 md:pb-10">
-          <PageBackButton to="/" onClick={resetFilters} />
+    <PageShell width="wide">
+      <div className="deal-layout">
+        <div className="deal-media page-panel" data-empty={imageUrl ? undefined : ""}>
+          {imageUrl ? (
+            <img src={imageUrl} onError={onImageError} alt={deal.title} decoding="async" />
+          ) : (
+            <Tag className="h-12 w-12 text-muted-foreground/40" strokeWidth={1.5} aria-hidden="true" />
+          )}
+        </div>
 
-          <div className="mt-4 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
-            <section className="min-w-0 space-y-4 md:space-y-6">
-              <div className="relative mx-auto w-full max-w-[860px] overflow-hidden rounded-[24px] border bg-secondary md:rounded-2xl">
-                {imageUrl ? (
-                  <div className="flex w-full justify-center bg-secondary/60">
-                    <img
-                      src={imageUrl}
-                      onError={onImageError}
-                      alt={deal.title}
-                      className="h-auto w-full max-h-[42vh] object-contain sm:max-h-[48vh] md:max-h-[68vh]"
-                      decoding="async"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex h-[260px] w-full items-center justify-center bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.5),transparent_32%),linear-gradient(180deg,rgba(244,244,245,0.94),rgba(231,231,235,0.9))] dark:bg-secondary/50 dark:bg-none sm:h-[320px] md:h-[420px]">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-[28px] border border-white/70 bg-white/72 shadow-[0_20px_40px_-28px_rgba(15,23,42,0.18)] backdrop-blur-sm dark:border-border dark:bg-secondary sm:h-24 sm:w-24 md:h-28 md:w-28">
-                      <Tag
-                        className="h-9 w-9 text-foreground/38 sm:h-10 sm:w-10 md:h-12 md:w-12"
-                        strokeWidth={1.8}
-                      />
-                    </div>
-                  </div>
-                )}
+        <section className="deal-summary page-panel p-5 md:p-6">
+          <div className="flex flex-wrap gap-1.5">
+            {deal.store ? <span className="page-chip"><Store />{deal.store}</span> : null}
+            <span className="page-chip"><Tag />{deal.category.name}</span>
+            <span className="page-chip"><Clock />{formatTimeAgo(deal.createdAt)}</span>
+          </div>
 
-                {deal.discountPercent && deal.discountPercent >= 20 && (
-                  <Badge
-                    className={cn(
-                      "absolute left-3 top-3 rounded-full px-3 py-0.5 text-sm font-bold shadow-lg md:left-4 md:top-4 md:px-4 md:py-1 md:text-lg",
-                      deal.discountPercent >= 50
-                        ? "bg-red-500 hover:bg-red-600"
-                        : "bg-emerald-500 hover:bg-emerald-600",
-                    )}
-                  >
-                    {deal.discountPercent}% OFF
-                  </Badge>
-                )}
-              </div>
+          <h1 className="mt-4 text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.025em] text-pretty [overflow-wrap:anywhere] md:text-2xl md:leading-[1.25]">
+            {deal.title}
+          </h1>
 
-              <section className="space-y-4 rounded-2xl border bg-card p-4 md:space-y-6 md:p-7">
-                <div className="flex flex-wrap gap-2">
-                  <span className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-secondary/48 px-3 text-[12px] font-medium text-foreground/82">
-                    <Store className="h-3.5 w-3.5" />
-                    {deal.store || "Unknown store"}
-                  </span>
-                  <span className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-secondary/48 px-3 text-[12px] font-medium text-foreground/82">
-                    <Clock className="h-3.5 w-3.5" />
-                    {formatTimeAgo(deal.createdAt)}
-                  </span>
-                  <span className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-secondary/48 px-3 text-[12px] font-medium text-foreground/82">
-                    <ArrowUp className="h-3.5 w-3.5" />
-                    {deal.upvoteCount} votes
-                  </span>
-                </div>
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
+            {dealPrice ? (
+              <span className="text-[2rem] font-bold leading-none tracking-[-0.035em]">{formatMoney(dealPrice)}</span>
+            ) : (
+              <span className="text-lg font-semibold">Check store pricing</span>
+            )}
+            {originalPrice && originalPrice > (dealPrice ?? 0) ? (
+              <span className="text-base text-muted-foreground line-through">{formatMoney(originalPrice)}</span>
+            ) : null}
+          </div>
+          {savings || (deal.discountPercent ?? 0) > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {deal.discountPercent ? (
+                <span className="page-chip font-semibold" data-tint="green">{deal.discountPercent}% off</span>
+              ) : null}
+              {savings ? <span className="page-chip" data-tint="green">Save {formatMoney(savings)}</span> : null}
+            </div>
+          ) : null}
 
-                <h1 className="text-[1.7rem] font-bold leading-[1.08] tracking-[-0.03em] md:text-3xl md:leading-tight">
-                  {deal.title}
-                </h1>
-
-                <div className="flex flex-wrap items-end gap-2.5 md:gap-3">
-                  {dealPrice ? (
-                    <span className="text-[2rem] font-bold leading-none text-emerald-600 dark:text-emerald-400 md:text-3xl">
-                      {formatMoney(dealPrice)}
-                    </span>
-                  ) : (
-                    <span className="text-lg font-semibold md:text-xl">
-                      Check store pricing
-                    </span>
-                  )}
-                  {originalPrice && originalPrice > (dealPrice ?? 0) && (
-                    <span className="text-base text-muted-foreground line-through md:text-xl">
-                      {formatMoney(originalPrice)}
-                    </span>
-                  )}
-                  {originalPrice && dealPrice && originalPrice > dealPrice && (
-                    <Badge variant="outline" className="font-medium">
-                      Save {formatMoney(originalPrice - dealPrice)}
-                    </Badge>
-                  )}
-                </div>
-
-                {/* Mobile action buttons — right below price for quick access */}
-                <div className="space-y-3 pt-1 lg:hidden">
-                  <DealActionButtons
-                    upvoteCount={deal.upvoteCount}
-                    userUpvote={deal.userUpvote}
-                    isSaved={isSaved}
-                    isInCart={isInCart}
-                    onVote={handleVote}
-                    onSave={handleSave}
-                    onCartToggle={handleCartToggle}
-                    onShare={handleShare}
-                    size="lg"
-                    labelBreakpoint="hidden sm:inline"
-                  />
-
-                  <AffiliateDisclosureNote className="px-1" />
-                </div>
-
-                {fullDescription && (
-                  <div className="space-y-2">
-                    <div className="text-sm leading-6 text-muted-foreground md:text-base md:leading-relaxed">
-                      {renderLinkedDescription(visibleDescription)}
-                    </div>
-                    {hasLongDescription && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setIsDescriptionExpanded((current) => !current)
-                        }
-                        className="text-sm font-medium text-foreground/80 transition-colors hover:text-foreground"
-                      >
-                        {isDescriptionExpanded ? "Show less" : "Show more"}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </section>
-
-              <section
-                ref={secondaryContentRef}
-                id="price-history"
-                className="rounded-2xl border bg-card p-5 md:p-7"
-              >
-                <h3 className="text-lg font-semibold mb-4">Price History</h3>
-                {shouldLoadSecondaryContent ? (
-                  <Suspense
-                    fallback={
-                      <div className="space-y-3">
-                        <Skeleton className="h-56 w-full rounded-xl" />
-                      </div>
-                    }
-                  >
-                    {isPriceHistoryLoading ? (
-                      <div className="space-y-3">
-                        <Skeleton className="h-56 w-full rounded-xl" />
-                      </div>
-                    ) : priceHistory.length > 0 ? (
-                      <PriceHistoryChart
-                        data={priceHistory}
-                        currency={deal.currency}
-                      />
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        No tracked price history for this deal yet.
-                      </p>
-                    )}
-                  </Suspense>
-                ) : (
-                  <div className="space-y-3">
-                    <Skeleton className="h-56 w-full rounded-xl" />
-                    <Skeleton className="h-4 w-44 rounded-full" />
-                    <p className="text-xs text-muted-foreground">
-                      Price history loads as you scroll.
-                    </p>
-                  </div>
-                )}
-              </section>
-
-              <section className="rounded-2xl border bg-card p-5 md:p-7 space-y-4">
-                <h3 className="text-lg font-semibold">Deal Details</h3>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border bg-secondary/35 px-3 py-2.5">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Category
-                    </p>
-                    <p className="mt-1 font-medium flex items-center gap-1.5">
-                      <Tag className="h-4 w-4" />
-                      {deal.category.name}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border bg-secondary/35 px-3 py-2.5">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Store
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 font-medium">
-                      <Store className="h-4 w-4" />
-                      {deal.store || "Unknown"}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border bg-secondary/35 px-3 py-2.5">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Posted
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 font-medium">
-                      <Clock className="h-4 w-4" />
-                      {formatTimeAgo(deal.createdAt)}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border bg-secondary/35 px-3 py-2.5">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Community Score
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 font-medium">
-                      <ArrowUp className="h-4 w-4" />
-                      {deal.upvoteCount} votes
-                    </p>
-                  </div>
-
-                </div>
-
-                {deal.submittedBy && (
-                  <div className="pt-2 border-t">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <span>Submitted by</span>
-                      {deal.submittedBy.avatarUrl && (
-                        <img
-                          src={deal.submittedBy.avatarUrl}
-                          alt=""
-                          className="h-5 w-5 rounded-full"
-                        />
-                      )}
-                      <span className="font-medium text-foreground">
-                        {deal.submittedBy.name || "Anonymous"}
-                      </span>
-                      {submitterBadges.map((ub) => (
-                        <span
-                          key={ub.id}
-                          title={ub.badge.name}
-                          className="flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-xs"
-                        >
-                          {ub.badge.icon}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-            </section>
-
-            <DealDetailSidebar
-              dealPrice={dealPrice}
-              originalPrice={originalPrice}
-              currency={deal.currency}
-              affiliateUrl={deal.affiliateUrl}
-              productUrl={deal.productUrl}
+          <div className="mt-5 space-y-3">
+            {/* Below lg the floating button does this job. */}
+            <a href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={handleVisitStore} className="deal-action w-full max-lg:hidden!">
+              Visit Store
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+            <DealActionButtons
               upvoteCount={deal.upvoteCount}
               userUpvote={deal.userUpvote}
               isSaved={isSaved}
               isInCart={isInCart}
-              pricePoints={pricePoints}
-              latestTrackedPrice={latestTrackedPrice}
-              lowestTrackedPrice={lowestTrackedPrice}
-              trackerDelta={trackerDelta}
-              priceHistoryCount={priceHistory.length}
-              shouldLoadSecondaryContent={shouldLoadSecondaryContent}
               onVote={handleVote}
               onSave={handleSave}
               onCartToggle={handleCartToggle}
               onShare={handleShare}
-              onVisitStore={handleVisitStore}
             />
+            <AffiliateDisclosureNote compact />
           </div>
 
-          <div className="ph-no-capture mt-12" id="comments">
+          {deal.submittedBy ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4 text-sm text-muted-foreground">
+              Submitted by
+              {deal.submittedBy.avatarUrl ? (
+                <img src={deal.submittedBy.avatarUrl} alt="" className="h-6 w-6 rounded-full" />
+              ) : null}
+              <span className="font-medium text-foreground">{deal.submittedBy.name || "Anonymous"}</span>
+              {submitterBadges.map(({ id: badgeId, badge }) => (
+                <span key={badgeId} role="img" aria-label={badge.name} title={badge.name}>{badge.icon}</span>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        <div className="min-w-0 space-y-4 lg:space-y-5">
+          {fullDescription ? (
+            <section className="page-panel p-5 md:p-6">
+              <h2 className="sr-only">Description</h2>
+              <div className="max-w-[68ch] text-[0.9375rem] leading-[1.65] text-foreground/80 [overflow-wrap:anywhere]">
+                {renderLinkedDescription(visibleDescription)}
+              </div>
+              {hasLongDescription ? (
+                <button
+                  type="button"
+                  aria-expanded={isDescriptionExpanded}
+                  onClick={() => setIsDescriptionExpanded((current) => !current)}
+                  className="mt-1 min-h-10 rounded text-sm font-medium underline-offset-4 hover:underline"
+                >
+                  {isDescriptionExpanded ? "Show less" : "Show more"}
+                </button>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section ref={secondaryContentRef} id="price-history" className="page-panel p-5 md:p-6">
+            <h2 className="mb-4 text-base font-semibold tracking-[-0.015em]">Price history</h2>
+            {!shouldLoadSecondaryContent || isPriceHistoryLoading ? (
+              <Skeleton className="h-64 w-full rounded-xl" />
+            ) : priceHistory.length > 0 ? (
+              <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                <PriceHistoryChart data={priceHistory} currency={deal.currency} />
+              </Suspense>
+            ) : (
+              <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <LineChart className="h-4 w-4" aria-hidden="true" />
+                No tracked prices yet
+              </p>
+            )}
+          </section>
+
+          <section className="ph-no-capture page-panel p-5 md:p-6" id="comments">
             {shouldLoadSecondaryContent ? (
               <CommentsSection dealId={deal.id} />
             ) : (
-              <div className="space-y-4">
-                <Skeleton className="h-8 w-44" />
-                <div className="rounded-2xl border bg-card/60 p-4">
-                  <Skeleton className="mb-4 h-12 w-full rounded-xl" />
-                  <Skeleton className="h-28 w-full rounded-2xl" />
-                </div>
-              </div>
+              <Skeleton className="h-40 w-full rounded-xl" />
             )}
-          </div>
-          <div
-            ref={mobilePurchaseCtaHideRef}
-            aria-hidden="true"
-            className="h-px w-full"
-          />
-        </main>
-
-        <MobilePurchaseCta
-          href={deal.affiliateUrl ?? deal.productUrl}
-          onClick={handleVisitStore}
-          hidden={isMobileNavMenuOpen || shouldHideMobilePurchaseCta}
-        />
+          </section>
+        </div>
       </div>
-    </div>
+      <div ref={mobilePurchaseCtaHideRef} aria-hidden="true" className="h-px w-full" />
+
+      <MobilePurchaseCta
+        href={storeUrl}
+        onClick={handleVisitStore}
+        hidden={isMobileNavMenuOpen || shouldHideMobilePurchaseCta}
+      />
+    </PageShell>
   );
 }

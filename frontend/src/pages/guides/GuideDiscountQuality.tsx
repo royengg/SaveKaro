@@ -1,32 +1,23 @@
+import { GUIDE_LINKS, GUIDE_LOOKS } from "@/lib/guideLooks";
+import { GuideSections } from "@/components/guides/GuideSections";
 import ContentPageShell from "@/components/content/ContentPageShell";
 import GuideMotionSection from "@/components/guides/GuideMotionSection";
 import { SectionTitle } from "@/components/content/SectionTitle";
 
 const LAST_UPDATED = "December 2, 2026";
-const QUICK_LINKS = [
-  { to: "/guides", label: "Guides" },
-  { to: "/guides/how-to-tell-if-a-discount-is-actually-good", label: "Discount Quality" },
-  {
-    to: "/guides/how-to-compare-coupons-bank-offers-and-cashback",
-    label: "Offers and Cashback",
-  },
-  { to: "/guides/best-fashion-deal-stores-in-india", label: "Fashion Stores" },
-];
-
-import { GuideSections } from "@/components/guides/GuideSections";
 
 export default function GuideDiscountQuality() {
   return (
     <ContentPageShell
       title="How to tell if a discount is actually good"
       summary="A big discount badge is not enough on its own. The useful question is whether the current price is genuinely strong compared with the product’s normal selling behavior."
-      eyebrow="Guides"
       lastUpdated={LAST_UPDATED}
-      quickLinks={QUICK_LINKS}
+      quickLinks={GUIDE_LINKS}
+      {...GUIDE_LOOKS["how-to-tell-if-a-discount-is-actually-good"]}
     >
       <GuideMotionSection guideId="discount-quality" />
 
-      <section className="space-y-2 rounded-2xl bg-secondary/65 p-4" id="price-history-example">
+      <section className="content-callout" id="price-history-example">
         <SectionTitle>Checking ₹599 against recent Amazon India prices</SectionTitle>
         <p>
           A December 2, 2026 post listed the 250 ml black AGARO Elite chopper at ₹599 and

@@ -1,3 +1,4 @@
+import { Bell, Layers, Link2, Radar, ShieldCheck, Store, ThumbsUp, WandSparkles, Workflow } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ContentPageShell from "@/components/content/ContentPageShell";
@@ -19,12 +20,13 @@ export default function HowSaveKaroWorks() {
     <ContentPageShell
       title="How SaveKaro Works"
       summary="SaveKaro is built to turn scattered deal posts into cleaner, easier-to-read deal pages with better links, clearer context, and community feedback."
-      eyebrow="How It Works"
+      icon={Workflow}
+      accent="trending"
       lastUpdated={LAST_UPDATED}
       quickLinks={QUICK_LINKS}
     >
-      <section className="scroll-mt-24 space-y-2" id="price-alerts">
-        <SectionTitle>How do SaveKaro price alerts work?</SectionTitle>
+      <section id="price-alerts">
+        <SectionTitle icon={Bell} accent="today">How do SaveKaro price alerts work?</SectionTitle>
         <p>
           Sign in and save an exact product link or a keyword. You can add a maximum price.
           SaveKaro checks incoming deals against your alert and sends an in-app notification
@@ -42,8 +44,8 @@ export default function HowSaveKaroWorks() {
         )}
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>
+      <section>
+        <SectionTitle icon={Radar} accent="trending">
           1. Deals are discovered from public deal-sharing sources
         </SectionTitle>
         <p>
@@ -54,8 +56,8 @@ export default function HowSaveKaroWorks() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>
+      <section>
+        <SectionTitle icon={Link2} accent="drops">
           2. Merchant links are cleaned up where possible
         </SectionTitle>
         <p>
@@ -66,8 +68,8 @@ export default function HowSaveKaroWorks() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>3. Titles and prices are normalized</SectionTitle>
+      <section>
+        <SectionTitle icon={WandSparkles} accent="liked">3. Titles and prices are normalized</SectionTitle>
         <p>
           Community deal posts are often noisy, repetitive, or inconsistent.
           SaveKaro tries to clean titles, identify basic pricing information,
@@ -75,8 +77,8 @@ export default function HowSaveKaroWorks() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>4. Duplicate deals are reduced</SectionTitle>
+      <section>
+        <SectionTitle icon={Layers} accent="today">4. Duplicate deals are reduced</SectionTitle>
         <p>
           The platform tries to avoid saving the same deal again and again in
           slightly different forms. When possible, overlapping posts are grouped
@@ -84,8 +86,8 @@ export default function HowSaveKaroWorks() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>
+      <section>
+        <SectionTitle icon={ThumbsUp} accent="trending">
           5. Community feedback helps surface better deals
         </SectionTitle>
         <p>
@@ -96,8 +98,8 @@ export default function HowSaveKaroWorks() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>
+      <section>
+        <SectionTitle icon={Store} accent="drops">
           6. Final verification still happens on the merchant site
         </SectionTitle>
         <p>
@@ -107,14 +109,14 @@ export default function HowSaveKaroWorks() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>Want the verification detail?</SectionTitle>
+      <section>
+        <SectionTitle icon={ShieldCheck} accent="ink">Want the verification detail?</SectionTitle>
         <p>
           If you want the link-checking and deal-validation side explained more
           clearly, read{" "}
           <Link
             to="/how-savekaro-verifies-deals"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             How SaveKaro Verifies Deals
           </Link>

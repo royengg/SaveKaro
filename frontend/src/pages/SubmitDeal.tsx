@@ -1,21 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Upload,
-  Link as LinkIcon,
-  Banknote,
-  Tag,
-  Store,
-  Image,
-  Globe2,
-  ShieldCheck,
-  BadgePercent,
-  Loader2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import { Banknote, Image as ImageIcon, Link as LinkIcon, Loader2, Plus, Tag, type LucideIcon } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -27,15 +12,35 @@ import { useCategories, useCreateDeal } from "@/hooks/useDeals";
 import { useAuthStore } from "@/store/authStore";
 import { useFilterStore } from "@/store/filterStore";
 import { getRegionMeta } from "@/lib/regions";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import Header from "@/components/layout/Header";
-import { PageBackButton } from "@/components/navigation/PageBackButton";
+import { PageShell } from "@/components/layout/PageShell";
+import { Field, IconTile, PageHeader, type Accent } from "@/components/layout/page-kit";
+import type { ReactNode } from "react";
+
+function FormPanel({ icon, accent, title, children }: { icon: LucideIcon; accent: Accent; title: string; children: ReactNode }) {
+  return (
+    <section className="page-panel p-5 md:p-6">
+      <h2 className="mb-5 flex items-center gap-3 text-base font-semibold tracking-[-0.015em]">
+        <IconTile icon={icon} accent={accent} size="sm" />
+        {title}
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function isHttpUrl(value: string) {
+  try {
+    return ["http:", "https:"].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
 
 export default function SubmitDeal() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuthStore();
-  const { region, resetFilters } = useFilterStore();
+  const { region } = useFilterStore();
   const { data: categories, isLoading: categoriesLoading } = useCategories();
   const createDeal = useCreateDeal();
 
@@ -139,363 +144,133 @@ export default function SubmitDeal() {
   };
 
   const regionMeta = getRegionMeta(region);
-  const priceCurrencyCode = regionMeta.currencyCode;
   const priceCurrencySymbol = regionMeta.currencySymbol;
-  const regionLabel = regionMeta.label;
-  const softPanelClass = "surface-liquid-subtle rounded-[28px] p-4 md:p-5";
-  const nestedGlassClass =
-    "surface-inset min-w-0 rounded-[24px] p-4";
-  const fieldSurfaceClass =
-    "border-slate-300/80 bg-slate-100/92 px-3.5 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_12px_22px_-24px_rgba(15,23,42,0.14)] placeholder:text-slate-500/90 transition-[border-color,box-shadow,background-color,color] duration-200 focus-visible:border-slate-400/90 focus-visible:bg-white focus-visible:ring-slate-200 dark:border-muted-foreground/65 dark:bg-background dark:shadow-none dark:placeholder:text-muted-foreground dark:focus-visible:border-muted-foreground dark:focus-visible:bg-background dark:focus-visible:ring-muted-foreground/45 dark:aria-invalid:border-destructive dark:aria-invalid:focus-visible:border-destructive dark:aria-invalid:focus-visible:ring-destructive/40";
-  const fieldClass = cn(fieldSurfaceClass, "h-11 rounded-2xl");
-  const textAreaClass = cn(fieldSurfaceClass, "min-h-[112px] rounded-[22px] py-3");
+  const [brokenImage, setBrokenImage] = useState("");
+  const original = Number(formData.originalPrice);
+  const price = Number(formData.dealPrice);
+  const discount = price > 0 && original > price ? Math.round((1 - price / original) * 100) : null;
+  const previewImage =
+    isHttpUrl(formData.imageUrl) && brokenImage !== formData.imageUrl ? formData.imageUrl : null;
+  const categoryName = categories?.find((category) => category.id === formData.categoryId)?.name;
+  const formatPrice = (value: number) =>
+    `${priceCurrencySymbol}${value.toLocaleString(regionMeta.locale)}`;
+
+  const textField = (field: keyof typeof formData) => ({
+    id: field,
+    value: formData[field],
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      handleChange(field, event.target.value),
+    "aria-invalid": Boolean(errors[field]),
+    "aria-describedby": errors[field] ? `${field}-error` : undefined,
+    className: "page-field",
+  });
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.12),transparent_24%),radial-gradient(circle_at_top_right,rgba(56,189,248,0.1),transparent_26%),radial-gradient(circle_at_bottom_right,rgba(244,114,182,0.1),transparent_30%),linear-gradient(180deg,#fff_0%,#fcfcfd_38%,#f8fafc_100%)] dark:bg-background dark:bg-none">
-      <Header />
+    <PageShell>
+      <PageHeader icon={Plus} accent="liked" title="Submit a Deal" meta={`Posting to ${regionMeta.label}`} />
 
-      <main className="mx-auto max-w-4xl px-4 py-5 pb-24 md:pb-10">
-        <PageBackButton to="/" onClick={resetFilters} />
-
-        <section className="surface-liquid-glass relative mt-4 overflow-hidden rounded-[28px] p-4 md:rounded-[30px] md:p-6">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.18),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.12),transparent_34%)]" />
-          <div className="relative flex items-start gap-3 md:gap-3.5">
-            <div className="surface-liquid-chip flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] md:h-12 md:w-12 md:rounded-[18px]">
-              <Upload
-                className="h-4.5 w-4.5 text-[#e60023] dark:text-rose-400 md:h-5 md:w-5"
-                strokeWidth={2.2}
-              />
-            </div>
-            <div>
-              <h1 className="text-[1.6rem] font-bold tracking-[-0.03em] text-foreground md:text-[1.9rem]">
-                Submit a Deal
-              </h1>
-
-              <div className="mt-2.5 flex flex-wrap gap-1.5 md:mt-3 md:gap-2">
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-100/88 px-2.5 text-[11px] font-medium text-foreground/80 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.12)] dark:border-border dark:bg-secondary md:h-8 md:px-3 md:text-[12px]">
-                  <Globe2 className="h-3.5 w-3.5 text-primary" />
-                  Posting to {regionLabel}
-                </span>
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-100/88 px-2.5 text-[11px] font-medium text-foreground/80 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.12)] dark:border-border dark:bg-secondary md:h-8 md:px-3 md:text-[12px]">
-                  <Banknote className="h-3.5 w-3.5 text-amber-500" />
-                  {priceCurrencyCode} pricing
-                </span>
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-100/88 px-2.5 text-[11px] font-medium text-foreground/80 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.12)] dark:border-border dark:bg-secondary md:h-8 md:px-3 md:text-[12px]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Community submission
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <Tag className="h-5 w-5 text-primary" />
-              </div>
-              <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                About the deal
-              </h2>
-            </div>
-
-            <div className="grid gap-3">
-              <div className={nestedGlassClass}>
-                <Label
-                  htmlFor="title"
-                  className="mb-2 flex items-center justify-between gap-3 text-[15px] font-semibold"
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_272px]">
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
+          <FormPanel icon={Tag} accent="trending" title="About the deal">
+            <Field id="title" label="Deal title *" hint={`${formData.title.length}/200`} error={errors.title} className="sm:col-span-2">
+              <input {...textField("title")} placeholder="e.g. Sony Headphones - 40% Off" />
+            </Field>
+            <Field id="categoryId" label="Category *" error={errors.categoryId}>
+              <Select value={formData.categoryId} onValueChange={(value) => handleChange("categoryId", value)}>
+                <SelectTrigger
+                  id="categoryId"
+                  aria-invalid={Boolean(errors.categoryId)}
+                  aria-describedby={errors.categoryId ? "categoryId-error" : undefined}
+                  className="page-field h-11! w-full bg-background! rounded-xl px-3.5 text-base shadow-none md:text-sm"
                 >
-                  <span>Deal title *</span>
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {formData.title.length}/200
-                  </span>
-                </Label>
-                <Input
-                  id="title"
-                  aria-invalid={Boolean(errors.title)}
-                  aria-describedby={errors.title ? "title-error" : undefined}
-                  placeholder="e.g. Sony Headphones - 40% Off"
-                  value={formData.title}
-                  onChange={(e) => handleChange("title", e.target.value)}
-                  className={cn(fieldClass, errors.title && "border-red-400")}
-                />
-                {errors.title ? (
-                  <p id="title-error" className="mt-2 text-sm text-destructive">{errors.title}</p>
-                ) : null}
-              </div>
-
-              <div className={nestedGlassClass}>
-                <Label
-                  htmlFor="description"
-                  className="mb-2 block text-[15px] font-semibold"
-                >
-                  Description
-                </Label>
-                <Textarea
-                  id="description"
-                  placeholder="Add any extra context like coupon details, seller notes, or why this is a standout deal..."
-                  value={formData.description}
-                  onChange={(e) => handleChange("description", e.target.value)}
-                  rows={4}
-                  className={textAreaClass}
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <BadgePercent className="h-5 w-5 text-primary" />
-              </div>
-              <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                Pricing
-              </h2>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className={nestedGlassClass}>
-                <Label
-                  htmlFor="originalPrice"
-                  className="mb-2 flex items-center justify-between gap-2 text-[15px] font-semibold"
-                >
-                  <span className="flex items-center gap-2">
-                    <Banknote className="h-4 w-4" />
-                    Original Price
-                  </span>
-                  <span className="surface-liquid-chip inline-flex h-7 items-center rounded-full px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    {priceCurrencyCode}
-                  </span>
-                </Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-semibold text-muted-foreground">
-                    {priceCurrencySymbol}
-                  </span>
-                  <Input
-                    id="originalPrice"
-                    aria-invalid={Boolean(errors.originalPrice)}
-                    aria-describedby={errors.originalPrice ? "originalPrice-error" : undefined}
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder={regionMeta.originalPricePlaceholder}
-                    value={formData.originalPrice}
-                    onChange={(e) =>
-                      handleChange("originalPrice", e.target.value)
-                    }
-                    className={cn(fieldClass, "pl-9")}
-                  />
-                </div>
-                {errors.originalPrice && <p id="originalPrice-error" className="mt-2 text-sm text-destructive">{errors.originalPrice}</p>}
-              </div>
-
-              <div className={nestedGlassClass}>
-                <Label
-                  htmlFor="dealPrice"
-                  className="mb-2 flex items-center justify-between gap-2 text-[15px] font-semibold"
-                >
-                  <span className="flex items-center gap-2">
-                    <Banknote className="h-4 w-4" />
-                    Deal Price
-                  </span>
-                  <span className="surface-liquid-chip inline-flex h-7 items-center rounded-full px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    {priceCurrencyCode}
-                  </span>
-                </Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-semibold text-muted-foreground">
-                    {priceCurrencySymbol}
-                  </span>
-                  <Input
-                    id="dealPrice"
-                    aria-invalid={Boolean(errors.dealPrice)}
-                    aria-describedby={errors.dealPrice ? "dealPrice-error" : undefined}
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder={regionMeta.dealPricePlaceholder}
-                    value={formData.dealPrice}
-                    onChange={(e) => handleChange("dealPrice", e.target.value)}
-                    className={cn(fieldClass, "pl-9")}
-                  />
-                </div>
-                {errors.dealPrice && <p id="dealPrice-error" className="mt-2 text-sm text-destructive">{errors.dealPrice}</p>}
-              </div>
-            </div>
-
-            {/* {discount ? (
-              <div className="rounded-[24px] border border-emerald-200/80 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.18),transparent_30%),linear-gradient(180deg,rgba(255,255,255,0.84),rgba(236,253,245,0.78))] px-4 py-3 text-center shadow-[0_18px_32px_-28px_rgba(5,150,105,0.3)] backdrop-blur-md">
-                <span className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" />
-                  {discount}% discount preview
-                </span>
-              </div>
-            ) : (
-              <div className="surface-liquid-chip rounded-[22px] px-4 py-3 text-[13px] leading-5 text-muted-foreground">
-                Add both prices to show the discount preview automatically.
-              </div>
-            )} */}
-          </section>
-
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <LinkIcon className="h-5 w-5 text-primary" />
-              </div>
-              <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                Store and sources
-              </h2>
-            </div>
-
-            <div className="grid gap-3">
-              <div className={nestedGlassClass}>
-                <Label
-                  htmlFor="productUrl"
-                  className="mb-2 flex items-center gap-2 text-[15px] font-semibold"
-                >
-                  <LinkIcon className="h-4 w-4" />
-                  Product URL *
-                </Label>
-                <Input
-                  id="productUrl"
-                  aria-invalid={Boolean(errors.productUrl)}
-                  aria-describedby={errors.productUrl ? "productUrl-error" : undefined}
-                  type="url"
-                  placeholder="https://amazon.in/dp/..."
-                  value={formData.productUrl}
-                  onChange={(e) => handleChange("productUrl", e.target.value)}
-                  className={cn(
-                    fieldClass,
-                    errors.productUrl && "border-red-400",
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  {categoriesLoading ? (
+                    <SelectItem value="loading" disabled>Loading...</SelectItem>
+                  ) : (
+                    categories?.map((category) => (
+                      <SelectItem key={category.id} value={category.id} className="min-h-9 rounded-lg">
+                        {category.name}
+                      </SelectItem>
+                    ))
                   )}
-                />
-                {errors.productUrl ? (
-                  <p id="productUrl-error" className="mt-2 text-sm text-destructive">
-                    {errors.productUrl}
-                  </p>
-                ) : null}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field id="store" label="Store">
+              <input {...textField("store")} placeholder="e.g. Amazon, Myntra" />
+            </Field>
+            <Field id="description" label="Description" className="sm:col-span-2">
+              <textarea {...textField("description")} rows={4} placeholder="Coupon codes, sizes, seller notes" />
+            </Field>
+          </FormPanel>
+
+          <FormPanel icon={Banknote} accent="drops" title="Pricing">
+            <Field id="originalPrice" label="Original price" error={errors.originalPrice}>
+              <div className="page-money">
+                <span aria-hidden="true">{priceCurrencySymbol}</span>
+                <input {...textField("originalPrice")} type="number" inputMode="decimal" step="0.01" min="0" placeholder={regionMeta.originalPricePlaceholder} />
               </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className={nestedGlassClass}>
-                  <Label
-                    htmlFor="imageUrl"
-                    className="mb-2 flex items-center gap-2 text-[15px] font-semibold"
-                  >
-                    <Image className="h-4 w-4" />
-                    Image URL
-                  </Label>
-                  <Input
-                    id="imageUrl"
-                    aria-invalid={Boolean(errors.imageUrl)}
-                    aria-describedby={errors.imageUrl ? "imageUrl-error" : undefined}
-                    type="url"
-                    placeholder="https://example.com/image.jpg"
-                    value={formData.imageUrl}
-                    onChange={(e) => handleChange("imageUrl", e.target.value)}
-                    className={cn(
-                      fieldClass,
-                      errors.imageUrl && "border-red-400",
-                    )}
-                  />
-                  {errors.imageUrl ? (
-                    <p id="imageUrl-error" className="mt-2 text-sm text-destructive">
-                      {errors.imageUrl}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className={nestedGlassClass}>
-                  <Label
-                    htmlFor="store"
-                    className="mb-2 flex items-center gap-2 text-[15px] font-semibold"
-                  >
-                    <Store className="h-4 w-4" />
-                    Store
-                  </Label>
-                  <Input
-                    id="store"
-                    placeholder="e.g. Amazon, Myntra"
-                    value={formData.store}
-                    onChange={(e) => handleChange("store", e.target.value)}
-                    className={fieldClass}
-                  />
-                </div>
+            </Field>
+            <Field id="dealPrice" label="Deal price" error={errors.dealPrice}>
+              <div className="page-money">
+                <span aria-hidden="true">{priceCurrencySymbol}</span>
+                <input {...textField("dealPrice")} type="number" inputMode="decimal" step="0.01" min="0" placeholder={regionMeta.dealPricePlaceholder} />
               </div>
+            </Field>
+          </FormPanel>
 
-              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
-                <div className={nestedGlassClass}>
-                  <Label htmlFor="categoryId" className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
-                    <Tag className="h-4 w-4" />
-                    Category *
-                  </Label>
-                  <Select
-                    value={formData.categoryId}
-                    onValueChange={(value) => handleChange("categoryId", value)}
-                  >
-                    <SelectTrigger
-                      id="categoryId"
-                      aria-invalid={Boolean(errors.categoryId)}
-                      aria-describedby={errors.categoryId ? "categoryId-error" : undefined}
-                      className={cn(
-                        fieldClass,
-                        "w-full data-[placeholder]:text-slate-500/90 dark:data-[placeholder]:text-muted-foreground",
-                        errors.categoryId && "border-red-400",
-                      )}
-                    >
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent className="surface-liquid-glass rounded-[20px] border-white/60 dark:border-border">
-                      {categoriesLoading ? (
-                        <SelectItem value="loading" disabled>
-                          Loading...
-                        </SelectItem>
-                      ) : (
-                        categories?.map((cat) => (
-                          <SelectItem key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectContent>
-                  </Select>
-                  {errors.categoryId ? (
-                    <p id="categoryId-error" className="mt-2 text-sm text-destructive">
-                      {errors.categoryId}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </section>
+          <FormPanel icon={LinkIcon} accent="today" title="Links">
+            <Field id="productUrl" label="Product URL *" error={errors.productUrl} className="sm:col-span-2">
+              <input {...textField("productUrl")} type="url" placeholder="https://amazon.in/dp/..." />
+            </Field>
+            <Field id="imageUrl" label="Image URL" error={errors.imageUrl} className="sm:col-span-2">
+              <input {...textField("imageUrl")} type="url" placeholder="https://example.com/image.jpg" />
+            </Field>
+          </FormPanel>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-              <Button
-                type="submit"
-                size="lg"
-                className="cta-dark-pill h-11 px-5 text-[15px] font-semibold"
-                disabled={createDeal.isPending}
-              >
-                {createDeal.isPending ? (
-                  <>
-                    <span className="cta-dark-pill-icon">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    </span>
-                    Submitting...
-                  </>
-                ) : (
-                  <>
-                    <span className="cta-dark-pill-icon">
-                      <Upload className="h-3.5 w-3.5" />
-                    </span>
-                    Submit Deal
-                  </>
-                )}
-              </Button>
-          </div>
+          <button type="submit" className="deal-action w-full sm:ml-auto sm:flex! sm:w-auto" disabled={createDeal.isPending}>
+            {createDeal.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            {createDeal.isPending ? "Submitting..." : "Submit Deal"}
+          </button>
         </form>
-      </main>
-    </div>
+
+        {/* Decorative: repeats what the form already says. */}
+        <aside className="page-panel sticky top-24 hidden overflow-hidden lg:block" aria-hidden="true">
+          <div className="relative grid aspect-square place-items-center bg-secondary/60">
+            {previewImage ? (
+              <img src={previewImage} alt="" className="h-full w-full bg-white object-contain" onError={() => setBrokenImage(previewImage)} />
+            ) : (
+              <ImageIcon className="h-9 w-9 text-muted-foreground/45" strokeWidth={1.5} />
+            )}
+            {discount ? (
+              <span className="page-chip absolute left-3 top-3 font-semibold" data-tint="green">{discount}% off</span>
+            ) : null}
+          </div>
+          <div className="p-4">
+            {formData.store || categoryName ? (
+              <p className="mb-1 truncate text-xs text-muted-foreground">
+                {[formData.store, categoryName].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
+            {formData.title ? (
+              <p className="line-clamp-2 break-words text-sm font-medium leading-snug">{formData.title}</p>
+            ) : (
+              <span className="block space-y-2">
+                <span className="block h-3 w-full rounded-full bg-secondary" />
+                <span className="block h-3 w-2/3 rounded-full bg-secondary" />
+              </span>
+            )}
+            <p className="mt-3 flex min-h-7 items-baseline gap-2 tabular-nums">
+              {price > 0 ? <span className="text-lg font-semibold tracking-[-0.02em]">{formatPrice(price)}</span> : null}
+              {original > 0 && original > price ? (
+                <span className="text-sm text-muted-foreground line-through">{formatPrice(original)}</span>
+              ) : null}
+            </p>
+          </div>
+        </aside>
+      </div>
+    </PageShell>
   );
 }

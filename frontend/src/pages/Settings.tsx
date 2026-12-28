@@ -1,30 +1,20 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
-import {
-  Bell,
-  Mail,
-  Smartphone,
-  Tag,
-  Loader2,
-  Save,
-  User,
-  Shield,
-  Settings2,
-  Check,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, Check, Loader2, LogOut, Mail, Settings2, Shield } from "lucide-react";
+import { categoryArt, categoryStyle } from "@savekaro/content/categories";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { PageHeader } from "@/components/layout/page-kit";
+import { PageShell } from "@/components/layout/PageShell";
 import { useAuthStore } from "@/store/authStore";
+import { useUiStore } from "@/store/uiStore";
 import { useCategories } from "@/hooks/useDeals";
 import api from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import Header from "@/components/layout/Header";
-import { PageBackButton } from "@/components/navigation/PageBackButton";
+import "./settings.css";
 
 interface Preferences {
   emailNotifications: boolean;
@@ -34,10 +24,17 @@ interface Preferences {
 }
 
 const DISCOUNT_OPTIONS = [10, 20, 30, 50, 70];
+const SHELF_SIZE = 4;
+const THEMES = [
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+] as const;
 
 export function Settings() {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
+  const isDarkMode = useUiStore((state) => state.isDarkMode);
+  const toggleDarkMode = useUiStore((state) => state.toggleDarkMode);
   const queryClient = useQueryClient();
   const { data: categories = [] } = useCategories();
   const preferencesQueryKey = ["preferences", user?.id ?? null] as const;
@@ -77,14 +74,6 @@ export function Settings() {
       minDiscountPercent: savedPreferences.minDiscountPercent,
     });
   }
-  const softPanelClass = "surface-liquid-subtle rounded-[28px] p-4 md:p-5";
-  const nestedGlassClass =
-    "surface-inset rounded-[22px] p-4";
-  const heroMetaPillClass =
-    "surface-hero-pill inline-flex items-center gap-1.5 rounded-full text-foreground/82";
-  const heroStatusPillClass =
-    "surface-hero-pill inline-flex items-center gap-2 rounded-full text-muted-foreground";
-
   const updateField = <K extends keyof Preferences>(
     field: K,
     value: Preferences[K],
@@ -109,6 +98,7 @@ export function Settings() {
     try {
       await api.updatePreferences(preferences);
       queryClient.setQueryData(preferencesQueryKey, preferences);
+      setLastAppliedPreferences(preferences);
       toast.success("Settings saved successfully!");
       setHasChanges(false);
     } catch {
@@ -118,323 +108,208 @@ export function Settings() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.12),transparent_24%),radial-gradient(circle_at_top_right,rgba(244,114,182,0.1),transparent_30%),linear-gradient(180deg,#fff_0%,#fcfcfd_38%,#f8fafc_100%)] dark:bg-background dark:bg-none">
-        <Header />
-        <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4">
-          <div className="surface-liquid-glass rounded-full p-4">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const discardChanges = () => {
+    if (lastAppliedPreferences) {
+      setPreferences({
+        ...lastAppliedPreferences,
+        preferredCategories: lastAppliedPreferences.preferredCategories || [],
+      });
+    }
+    setHasChanges(false);
+  };
+
+  const discount = preferences.minDiscountPercent;
+  const discountStop = DISCOUNT_OPTIONS.reduce(
+    (best, option, index) =>
+      Math.abs(option - discount) < Math.abs(DISCOUNT_OPTIONS[best] - discount) ? index : best,
+    0,
+  );
+  const shelf = preferences.preferredCategories
+    .map((id) => categories.find((category) => category.id === id))
+    .filter((category) => category !== undefined)
+    .slice(-SHELF_SIZE);
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.12),transparent_24%),radial-gradient(circle_at_top_right,rgba(244,114,182,0.1),transparent_30%),linear-gradient(180deg,#fff_0%,#fcfcfd_38%,#f8fafc_100%)] dark:bg-background dark:bg-none">
-      <Header />
-      <main className="mx-auto max-w-4xl px-4 py-5 pb-24 md:pb-10">
-        <PageBackButton onClick={() => navigate(-1)} />
+    <PageShell onBack={() => navigate(-1)}>
+      <PageHeader icon={Settings2} title="Settings" />
 
-        <section className="surface-liquid-glass mt-4 rounded-[28px] p-4 md:rounded-[30px] md:p-6">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.16),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(244,114,182,0.12),transparent_34%)]" />
-          <div className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-5">
-            <div className="flex items-start gap-3 md:gap-3.5">
-              <div className="surface-liquid-chip flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] md:h-12 md:w-12 md:rounded-[18px]">
-                <Settings2
-                  className="h-4.5 w-4.5 text-[#e60023] md:h-5 md:w-5"
-                  strokeWidth={2.2}
-                />
-              </div>
-              <div>
-                <h1 className="text-[1.6rem] font-bold tracking-[-0.03em] text-foreground md:text-[1.85rem]">
-                  Settings
-                </h1>
-
-                <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-hide md:mt-3 md:gap-2">
-                  <span
-                    className={cn(
-                      heroMetaPillClass,
-                      "h-7 shrink-0 px-2.5 text-[11px] font-medium md:h-8 md:px-3 md:text-[12px]",
-                    )}
-                  >
-                    <Shield className="h-3.5 w-3.5 text-primary" />
-                    Google account
-                  </span>
-                  <span
-                    className={cn(
-                      heroMetaPillClass,
-                      "h-7 shrink-0 px-2.5 text-[11px] font-medium md:h-8 md:px-3 md:text-[12px]",
-                    )}
-                  >
-                    {preferences.preferredCategories.length} categories selected
-                  </span>
-                  <span
-                    className={cn(
-                      heroMetaPillClass,
-                      "h-7 shrink-0 px-2.5 text-[11px] font-medium md:h-8 md:px-3 md:text-[12px]",
-                    )}
-                  >
-                    {preferences.minDiscountPercent}% minimum discount
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              {hasChanges ? (
-                <Button
-                  onClick={handleSave}
-                  disabled={isSaving}
-                  className="cta-dark-pill h-9 px-3.5 text-[14px] font-semibold md:h-10 md:px-4 md:text-[15px]"
-                >
-                  <span className="cta-dark-pill-icon">
-                    {isSaving ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                  </span>
-                  Save changes
-                </Button>
-              ) : (
-                <span
-                  className={cn(
-                    heroStatusPillClass,
-                    "h-9 px-3.5 text-[12px] font-medium md:h-10 md:px-4 md:text-[13px]",
-                  )}
-                >
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  All changes saved
-                </span>
-              )}
-            </div>
+      {isLoading ? (
+        <div className="settings-layout" role="status" aria-label="Loading settings">
+          <Skeleton className="h-64 rounded-[20px]" />
+          <div className="settings-main">
+            <Skeleton className="h-80 rounded-[20px]" />
+            <Skeleton className="h-48 rounded-[20px]" />
           </div>
-        </section>
-
-        <div className="mt-5 space-y-4">
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <User className="h-5 w-5 text-primary" />
+        </div>
+      ) : (
+        <>
+          <div className="settings-layout">
+            <section className="page-panel settings-profile">
+              <div className="settings-shelf" aria-hidden="true">
+                {shelf.map((category) => (
+                  <img key={category.id} src={categoryArt(category.slug)} alt="" />
+                ))}
               </div>
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                  Profile
-                </h2>
-              </div>
-            </div>
-
-            <div className={nestedGlassClass}>
-              <div className="flex items-center gap-4">
-                <Avatar className="h-16 w-16 ring-4 ring-white/72 shadow-[0_16px_28px_-22px_rgba(15,23,42,0.28)] dark:ring-border">
-                  <AvatarImage src={user?.avatarUrl || undefined} />
-                  <AvatarFallback className="text-lg">
-                    {user?.name?.charAt(0).toUpperCase() || (
-                      <User className="h-6 w-6" />
-                    )}
+              <div className="settings-identity">
+                <Avatar className="settings-avatar">
+                  <AvatarImage src={user?.avatarUrl || undefined} alt="" />
+                  <AvatarFallback className="text-2xl font-semibold">
+                    {(user?.name || user?.email || "?").charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <div className="min-w-0 space-y-1">
-                  <p className="truncate text-lg font-semibold">
-                    {user?.name || "Anonymous User"}
-                  </p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {user?.email}
-                  </p>
-                  <span className="surface-liquid-chip inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-foreground/80">
-                    <Shield className="h-3.5 w-3.5 text-primary" />
-                    Signed in with Google
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <Bell className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                  Notifications
+                <h2 className="truncate text-lg font-semibold tracking-[-0.02em]">
+                  {user?.name || "Anonymous User"}
                 </h2>
+                <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
               </div>
-            </div>
+            </section>
 
-            <div className="grid gap-3">
-              <div
-                className={cn(
-                  nestedGlassClass,
-                  "flex items-center justify-between gap-4",
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] border border-border bg-secondary/78 text-muted-foreground shadow-[0_12px_22px_-24px_rgba(15,23,42,0.18)]">
-                    <Mail className="h-5 w-5" strokeWidth={2.2} />
-                  </div>
-                    <Label htmlFor="email-notifications" className="text-[15px] font-semibold leading-5">
-                      Email notifications
-                    </Label>
+            <div className="settings-main">
+              <section className="page-panel settings-section">
+                <h2>Favourite categories</h2>
+                <div className="settings-picks">
+                  {categories.map((category) => (
+                    <button
+                      key={category.id}
+                      type="button"
+                      className="settings-pick"
+                      aria-pressed={preferences.preferredCategories.includes(category.id)}
+                      style={{ "--tint": categoryStyle(category.slug).tint } as CSSProperties}
+                      onClick={() => toggleCategory(category.id)}
+                    >
+                      <img src={categoryArt(category.slug)} alt="" decoding="async" />
+                      <span>{category.name}</span>
+                      <span className="settings-check" aria-hidden="true">
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    </button>
+                  ))}
                 </div>
-                <Switch
-                  id="email-notifications"
-                  checked={preferences.emailNotifications}
-                  onCheckedChange={(checked: boolean) =>
-                    updateField("emailNotifications", checked)
+              </section>
+
+              <section className="page-panel settings-section">
+                <h2 id="minimum-discount">Minimum discount</h2>
+                <div className="settings-discount">
+                  <output htmlFor="minimum-discount-range">{discount}%</output>
+                  <p aria-hidden="true">
+                    ₹{(10 * (100 - discount)).toLocaleString("en-IN")}
+                    <s>₹1,000</s>
+                  </p>
+                </div>
+                <input
+                  id="minimum-discount-range"
+                  type="range"
+                  className="settings-range"
+                  min={0}
+                  max={DISCOUNT_OPTIONS.length - 1}
+                  step={1}
+                  value={discountStop}
+                  aria-labelledby="minimum-discount"
+                  aria-valuetext={`${discount}%`}
+                  style={{ "--progress": discountStop / (DISCOUNT_OPTIONS.length - 1) } as CSSProperties}
+                  onChange={(event) =>
+                    updateField("minDiscountPercent", DISCOUNT_OPTIONS[Number(event.target.value)])
                   }
                 />
-              </div>
+                <div className="settings-stops" aria-hidden="true">
+                  {DISCOUNT_OPTIONS.map((option) => <span key={option}>{option}</span>)}
+                </div>
+              </section>
 
-              <div
-                className={cn(
-                  nestedGlassClass,
-                  "flex items-center justify-between gap-4",
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px] border border-border bg-secondary/78 text-muted-foreground shadow-[0_12px_22px_-24px_rgba(15,23,42,0.18)]">
-                    <Smartphone className="h-5 w-5" strokeWidth={2.2} />
-                  </div>
-                    <Label htmlFor="push-notifications" className="text-[15px] font-semibold leading-5">
-                      Browser notifications
+              <div className="settings-pair">
+                <section className="page-panel settings-section">
+                  <h2>Notifications</h2>
+                  <div className="settings-toggle">
+                    <Mail aria-hidden="true" />
+                    <Label htmlFor="email-notifications" className="flex-1 self-stretch text-[15px]">
+                      Email
                     </Label>
-                </div>
-                <Switch
-                  id="push-notifications"
-                  checked={preferences.pushNotifications}
-                  onCheckedChange={(checked: boolean) =>
-                    updateField("pushNotifications", checked)
-                  }
-                />
-              </div>
-            </div>
-          </section>
+                    <Switch
+                      id="email-notifications"
+                      className="settings-switch"
+                      checked={preferences.emailNotifications}
+                      onCheckedChange={(checked: boolean) => updateField("emailNotifications", checked)}
+                    />
+                  </div>
+                  <div className="settings-toggle">
+                    <Bell aria-hidden="true" />
+                    <Label htmlFor="push-notifications" className="flex-1 self-stretch text-[15px]">
+                      Browser
+                    </Label>
+                    <Switch
+                      id="push-notifications"
+                      className="settings-switch"
+                      checked={preferences.pushNotifications}
+                      onCheckedChange={(checked: boolean) => updateField("pushNotifications", checked)}
+                    />
+                  </div>
+                </section>
 
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <Tag className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                  Deal Preferences
-                </h2>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className={nestedGlassClass}>
-                <div className="mb-3 flex items-center gap-2">
-                  <Label className="text-[15px] font-semibold">
-                    Minimum discount
-                  </Label>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {DISCOUNT_OPTIONS.map((d) => {
-                    const isSelected = preferences.minDiscountPercent === d;
-                    return (
-                      <button
-                        key={d}
-                        aria-pressed={isSelected}
-                        type="button"
-                        onClick={() => updateField("minDiscountPercent", d)}
-                        className={cn(
-                          "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-200 active:scale-[0.98]",
-                          isSelected
-                            ? "border-foreground/5 bg-foreground text-background shadow-[0_16px_26px_-22px_rgba(15,23,42,0.34)]"
-                            : "border-slate-200/80 bg-slate-100/78 text-foreground/80 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.14)] hover:border-slate-300/80 hover:bg-white hover:text-foreground dark:border-border dark:bg-secondary dark:hover:border-muted-foreground/40 dark:hover:bg-background/60",
-                        )}
-                      >
-                        {isSelected ? <Check className="h-3.5 w-3.5" /> : null}
-                        {d}% OFF
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className={nestedGlassClass}>
-                <Label className="text-[15px] font-semibold">
-                  Preferred categories
-                </Label>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => {
-                    const isSelected = preferences.preferredCategories.includes(
-                      cat.id,
-                    );
-                    return (
-                      <button
-                        key={cat.id}
-                        aria-pressed={isSelected}
-                        type="button"
-                        onClick={() => toggleCategory(cat.id)}
-                        className={cn(
-                          "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-200 active:scale-[0.98]",
-                          isSelected
-                            ? "border-foreground/5 bg-foreground text-background shadow-[0_16px_26px_-22px_rgba(15,23,42,0.34)]"
-                            : "border-slate-200/80 bg-slate-100/78 text-foreground/80 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.14)] hover:border-slate-300/80 hover:bg-white hover:text-foreground dark:border-border dark:bg-secondary dark:hover:border-muted-foreground/40 dark:hover:bg-background/60",
-                        )}
-                      >
-                        {isSelected ? <Check className="h-3.5 w-3.5" /> : null}
-                        {cat.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className={softPanelClass}>
-            <div className="mb-4 flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-11 w-11 items-center justify-center rounded-[18px]">
-                <Shield className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                  Account
-                </h2>
+                <section className="page-panel settings-section">
+                  <h2>Appearance</h2>
+                  <div className="settings-themes">
+                    {THEMES.map((theme) => {
+                      const isActive = isDarkMode === (theme.id === "dark");
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          className="settings-theme"
+                          data-mock={theme.id}
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            if (!isActive) toggleDarkMode();
+                          }}
+                        >
+                          <span className="settings-theme-art" aria-hidden="true">
+                            <i /><i /><i /><i /><i /><i /><i /><i />
+                          </span>
+                          {theme.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
               </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
-              <div className={nestedGlassClass}>
-                <p className="text-[15px] font-semibold text-foreground">
-                  Data & Privacy
-                </p>
-                <p className="mt-1 text-[13px] leading-6 text-muted-foreground">
-                  Your data stays within your account context and is not shared
-                  with third parties. Contact support if you need export or
-                  deletion assistance.
-                </p>
-              </div>
-              <div
-                className={cn(
-                  nestedGlassClass,
-                  "flex flex-col justify-between gap-3",
-                )}
+            <section className="page-panel page-rows" aria-label="Account">
+              <Link to="/privacy-policy" className="page-row" data-interactive="">
+                <Shield className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                <span className="text-[15px] font-medium">Data &amp; privacy</span>
+              </Link>
+              <button
+                type="button"
+                className="page-row w-full text-left"
+                data-interactive=""
+                onClick={() => void logout()}
               >
-                <div>
-                  <p className="text-[15px] font-semibold text-foreground">
-                    Member status
-                  </p>
-                  <p className="mt-1 text-[13px] text-muted-foreground">
-                    Your SaveKaro account is on free tier.
-                  </p>
-                </div>
-                <span className="inline-flex h-8 w-fit items-center rounded-full border border-emerald-600/18 bg-emerald-600 px-3 text-[12px] font-medium text-white shadow-[0_14px_24px_-22px_rgba(5,150,105,0.42)]">
-                  Active
-                </span>
-              </div>
+                <LogOut className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                <span className="text-[15px] font-medium">Sign out</span>
+              </button>
+            </section>
+          </div>
+
+          {hasChanges ? (
+            <div className="motion-menu-enter page-panel sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto mt-6 flex w-full max-w-sm items-center gap-1 py-2 pl-5 pr-2 md:bottom-6">
+              <span className="flex-1 text-sm font-medium" role="status">Unsaved changes</span>
+              <button
+                type="button"
+                className="min-h-11 rounded-lg px-3 text-[13px] font-semibold text-muted-foreground hover:text-foreground"
+                onClick={discardChanges}
+                disabled={isSaving}
+              >
+                Discard
+              </button>
+              <button type="button" className="deal-action" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                Save
+              </button>
             </div>
-          </section>
-        </div>
-      </main>
-    </div>
+          ) : null}
+        </>
+      )}
+    </PageShell>
   );
 }
 

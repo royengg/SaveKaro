@@ -1,20 +1,7 @@
 import { useDealImage } from "@/hooks/useDealImage";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowUp,
-  Bookmark,
-  BookmarkCheck,
-  ExternalLink,
-  ThumbsUp,
-  Clock,
-  ChevronUp,
-  ChevronDown,
-  X,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { ArrowBigUp, Bookmark, ChevronDown, ChevronUp, Clock, Compass, ExternalLink, Tag, X } from "lucide-react";
 import {
   useDeals,
   useSaveDeal,
@@ -24,6 +11,8 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { useFilterStore, type Deal } from "@/store/filterStore";
 import { toast } from "sonner";
+import { EmptyState, PageLoading } from "@/components/layout/page-kit";
+import "./explore.css";
 import AffiliateDisclosureNote from "@/components/legal/AffiliateDisclosureNote";
 import { usePageMeta } from "@/hooks/usePageMeta";
 
@@ -79,138 +68,81 @@ function DealCard({
   const showStoreBadge =
     hasMeaningfulStoreLabel && categoryLabel.toLowerCase() !== "other";
 
+  const currencySymbol = getCurrencySymbol(deal.currency);
+  const formatPrice = (value: string) =>
+    `${currencySymbol}${parseFloat(value).toLocaleString(deal.currency === "INR" ? "en-IN" : "en-US")}`;
+
   return (
-    <div className="absolute inset-0 bg-black">
-      {/* Background Image */}
-      <div className="absolute inset-0">
+    <article className="explore-card">
+      {imageUrl ? <img src={imageUrl} alt="" aria-hidden="true" className="explore-backdrop" decoding="async" /> : null}
+
+      <div className="explore-media" data-empty={imageUrl ? undefined : ""}>
         {imageUrl ? (
-          <img
-            src={imageUrl}
-            onError={onImageError}
-            alt={deal.title}
-            className="w-full h-full object-cover"
-            loading="eager"
-            decoding="async"
-          />
+          <img src={imageUrl} onError={onImageError} alt={deal.title} loading="eager" decoding="async" draggable={false} />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-primary/30 via-primary/50 to-primary/70 flex items-center justify-center">
-            <span className="text-9xl">{"🏷️"}</span>
-          </div>
+          <Tag className="h-14 w-14 text-white/35" strokeWidth={1.5} aria-hidden="true" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/50" />
       </div>
 
-      {/* Content Overlay */}
-      <div className="absolute inset-0 flex flex-col justify-end p-6 pb-24">
-        {/* Category & Store */}
-        <div className="flex items-center gap-2 mb-3">
-          <Badge className="bg-white/20 text-white border-0">
-            {categoryLabel}
-          </Badge>
-          {showStoreBadge ? (
-            <Badge variant="outline" className="text-white border-white/30">
-              {normalizedStoreLabel}
-            </Badge>
-          ) : null}
+      <div className="explore-copy">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="explore-chip">{showStoreBadge ? normalizedStoreLabel : categoryLabel}</span>
+          <span className="explore-chip"><Clock aria-hidden="true" />{formatTimeAgo(deal.createdAt)}</span>
+          <span className="explore-chip" aria-label={`${voteCount} votes`}><ArrowBigUp aria-hidden="true" />{voteCount}</span>
         </div>
 
-        {/* Title */}
-        <h1
-          className="mb-3 max-w-[17rem] cursor-pointer text-[1.4rem] leading-[1.08] font-bold text-white line-clamp-2 break-words text-pretty sm:mb-4 sm:max-w-[20rem] sm:text-[1.7rem] sm:line-clamp-3 md:max-w-[24rem] md:text-2xl lg:max-w-[34rem] lg:text-3xl"
-        >
-          <Link to={`/deal/${deal.id}`} onClick={() => captureEvent("deal:detail_open", getDealEventProperties(deal, "explore"))} className="rounded focus-visible:outline-2 focus-visible:outline-white">
+        <h1 className="explore-title">
+          <Link
+            to={`/deal/${deal.id}`}
+            onClick={() => captureEvent("deal:detail_open", getDealEventProperties(deal, "explore"))}
+            className="rounded focus-visible:outline-2 focus-visible:outline-white"
+          >
             {displayTitle}
           </Link>
         </h1>
 
-        {/* Price */}
-        <div className="mb-4 flex flex-wrap items-baseline gap-2.5 sm:gap-3">
-          {deal.dealPrice && (
-            <span className="text-[2.35rem] font-bold text-white sm:text-3xl">
-              {getCurrencySymbol(deal.currency)}{parseFloat(deal.dealPrice).toLocaleString()}
-            </span>
-          )}
-          {deal.originalPrice && (
-            <span className="text-xl text-white/50 line-through">
-              {getCurrencySymbol(deal.currency)}{parseFloat(deal.originalPrice).toLocaleString()}
-            </span>
-          )}
-          {deal.discountPercent && deal.discountPercent >= 10 && (
-            <Badge className="bg-red-500 text-white border-0 text-lg px-3">
-              {deal.discountPercent}% OFF
-            </Badge>
-          )}
+        <div className="explore-price">
+          {deal.dealPrice ? (
+            <span className="text-[2rem] font-bold leading-none tracking-[-0.035em] md:text-[2.5rem]">{formatPrice(deal.dealPrice)}</span>
+          ) : null}
+          {deal.originalPrice ? (
+            <span className="text-base text-white/60 line-through md:text-lg">{formatPrice(deal.originalPrice)}</span>
+          ) : null}
+          {deal.discountPercent && deal.discountPercent >= 10 ? (
+            <span className="text-base font-semibold text-emerald-300">{deal.discountPercent}% off</span>
+          ) : null}
         </div>
 
-        {/* Stats Row */}
-        <div className="flex items-center gap-4 text-white/70 text-sm mb-6">
-          <div className="flex items-center gap-1.5">
-            <ThumbsUp className="h-4 w-4" />
-            <span>{voteCount} votes</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Clock className="h-4 w-4" />
-            <span>{formatTimeAgo(deal.createdAt)}</span>
-          </div>
-        </div>
-
-        {/* Deal actions in flow (desktop + mobile) to avoid overlap with CTA/content */}
-        <div className="mb-4 flex items-center justify-end gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-11 w-11 rounded-full bg-white/20 text-white hover:bg-white/30 md:h-12 md:w-12",
-              isSaved && "bg-primary text-primary-foreground hover:bg-primary/90",
-            )}
-            onClick={onSave}
-            title={isSaved ? "Unsave deal" : "Save deal"}
-            aria-label={isSaved ? "Unsave deal" : "Save deal"}
-          >
-            {isSaved ? (
-              <BookmarkCheck className="h-5 w-5" />
-            ) : (
-              <Bookmark className="h-5 w-5" />
-            )}
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-11 w-11 rounded-full bg-white/20 text-white hover:bg-white/30 md:h-12 md:w-12",
-              isVoted && "bg-emerald-500 text-white hover:bg-emerald-600",
-            )}
+        <div className="explore-actions">
+          <button type="button" className="deal-action" onClick={onVisitStore}>
+            Visit Store
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="explore-button"
+            data-active={isVoted || undefined}
             onClick={onVote}
             title={isVoted ? "Remove vote" : "Upvote deal"}
             aria-label={isVoted ? "Remove vote" : "Upvote deal"}
           >
-            <ArrowUp className={cn("h-5 w-5", isVoted && "fill-current")} />
-          </Button>
+            <ArrowBigUp />
+          </button>
+          <button
+            type="button"
+            className="explore-button"
+            data-active={isSaved || undefined}
+            onClick={onSave}
+            title={isSaved ? "Unsave deal" : "Save deal"}
+            aria-label={isSaved ? "Unsave deal" : "Save deal"}
+          >
+            <Bookmark />
+          </button>
         </div>
-
-        {/* CTA Button */}
-        <Button
-          size="lg"
-          className="w-full rounded-full font-semibold gap-2 h-14 text-lg"
-          onClick={onVisitStore}
-        >
-          Visit Store
-          <ExternalLink className="h-5 w-5" />
-        </Button>
-        <AffiliateDisclosureNote
-          compact
-          tone="inverse"
-          className="mt-2 rounded-md bg-black/35 px-2 py-1"
-        />
+        <AffiliateDisclosureNote compact tone="inverse" />
       </div>
-
-      {/* Swipe Hint */}
-      <div className="absolute left-1/2 -translate-x-1/2 bottom-6 flex flex-col items-center text-white/50 text-xs">
-        <ChevronUp className="h-4 w-4 animate-bounce" />
-        <span>Swipe up for next</span>
-      </div>
-    </div>
+      <p className="explore-hint"><ChevronUp className="h-4 w-4" aria-hidden="true" />Swipe up for next</p>
+    </article>
   );
 }
 
@@ -492,7 +424,7 @@ export function Explore() {
     const deltaX = e.touches[0].clientX - touchStart.x;
     const deltaY = e.touches[0].clientY - touchStart.y;
     setTouchDelta({ x: deltaX, y: deltaY });
-    if (Math.abs(deltaY) > 10 || Math.abs(deltaX) > 10) setIsDragging(true);
+    if (Math.abs(deltaY) > 10) setIsDragging(true);
   };
 
   const handleTouchEnd = () => {
@@ -501,8 +433,6 @@ export function Explore() {
     if (Math.abs(touchDelta.y) > Math.abs(touchDelta.x)) {
       if (touchDelta.y < -threshold) goToNext("touch");
       else if (touchDelta.y > threshold) goToPrevious("touch");
-    } else {
-      if (touchDelta.x > threshold) handleSave();
     }
     setTouchStart(null);
     setTouchDelta({ x: 0, y: 0 });
@@ -551,26 +481,19 @@ export function Explore() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [goToNext, goToPrevious, handleSave]);
 
-  if (isLoading) {
-    return (
-      <div className="fixed inset-0 grid place-items-center bg-background px-6">
-        <div className="w-full max-w-xs text-center">
-          <div className="animate-spin h-12 w-12 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading deals...</p>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <PageLoading />;
 
   if (!currentDeal) {
     return (
-      <div className="fixed inset-0 grid place-items-center bg-background px-6">
-        <div className="w-full max-w-sm text-center">
-          <p className="text-xl font-medium mb-2">No deals to explore</p>
-          <p className="text-muted-foreground mb-4">Check back later!</p>
-          <Button onClick={() => navigate("/")}>Go Home</Button>
-        </div>
-      </div>
+      <main className="page-shell" data-centered>
+        <EmptyState
+          as="h1"
+          icon={Compass}
+          accent="trending"
+          title="No deals to explore"
+          action={<Link to="/" className="deal-action">Go home</Link>}
+        />
+      </main>
     );
   }
 
@@ -583,10 +506,6 @@ export function Explore() {
     isDragging && Math.abs(touchDelta.y) > Math.abs(touchDelta.x)
       ? touchDelta.y * 0.35
       : 0;
-  const dragX =
-    isDragging && Math.abs(touchDelta.x) > Math.abs(touchDelta.y)
-      ? touchDelta.x * 0.35
-      : 0;
 
   return (
     <div
@@ -597,17 +516,15 @@ export function Explore() {
       onTouchEnd={handleTouchEnd}
       onWheel={handleWheel}
     >
-      {/* Close Button */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="absolute top-4 left-4 z-50 text-white hover:bg-white/20"
+      <button
+        type="button"
+        className="explore-button absolute left-4 top-3 z-50 h-11! w-11! md:left-auto md:right-5 md:top-5"
         onClick={() => navigate("/")}
         title="Close explore"
         aria-label="Close explore"
       >
-        <X className="h-6 w-6" />
-      </Button>
+        <X />
+      </button>
 
       {/*
         Instagram Reels-style: two cards layered.
@@ -691,7 +608,7 @@ export function Explore() {
               ? "translateY(-100%)"
               : animating === "prev"
                 ? "translateY(100%)"
-                : `translate(${dragX}px, ${dragY}px)`,
+                : `translateY(${dragY}px)`,
           transition: animating
             ? "transform 350ms cubic-bezier(0.32, 0.72, 0, 1)"
             : "none",
@@ -720,30 +637,27 @@ export function Explore() {
         }
       `}</style>
 
-      {/* Navigation buttons (desktop) */}
-      <div className="absolute right-4 top-4 z-50 hidden md:flex flex-col gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 rounded-full bg-white/15 text-white hover:bg-white/25"
+      <div className="absolute right-5 top-1/2 z-50 hidden -translate-y-1/2 flex-col gap-2 md:flex">
+        <button
+          type="button"
+          className="explore-button"
           onClick={() => goToPrevious("button")}
           disabled={currentIndex === 0}
           title="Previous deal"
           aria-label="Previous deal"
         >
-          <ChevronUp className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 rounded-full bg-white/15 text-white hover:bg-white/25"
+          <ChevronUp />
+        </button>
+        <button
+          type="button"
+          className="explore-button"
           onClick={() => goToNext("button")}
           disabled={currentIndex >= displayQueue.length - 1}
           title="Next deal"
           aria-label="Next deal"
         >
-          <ChevronDown className="h-5 w-5" />
-        </Button>
+          <ChevronDown />
+        </button>
       </div>
     </div>
   );

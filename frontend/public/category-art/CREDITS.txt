@@ -1,0 +1,12 @@
+Category photos, cut out from:
+gaming              Evan-Amos, public domain, https://commons.wikimedia.org/wiki/File:Xbox-360-Controller-Black.jpg
+Unsplash License (https://unsplash.com/license), images.unsplash.com/photo-<id>:
+electronics         1505740420928-5e560c06d30e
+fashion             1542291026-7eec264c27ff
+beauty              1586495777744-4413f21062fa
+travel              1565026057447-bc90a3dceb87
+mobile-accessories  1610945265064-0e34e5519bbf
+books-stationery    1543002588-bfa74002ed7e
+food-groceries      1523049673857-eb18f1d7b578
+home-kitchen        1590794056226-79ef3a8147e1
+other               1485955900006-10f4d324d411

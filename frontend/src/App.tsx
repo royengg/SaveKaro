@@ -1,3 +1,4 @@
+import { PageLoading } from "@/components/layout/page-kit";
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import {
   BrowserRouter,
@@ -11,7 +12,6 @@ import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/reac
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAuthStore } from "@/store/authStore";
-import { Loader2 } from "lucide-react";
 import FloatingCartButton from "@/components/cart/FloatingCartButton";
 import Footer from "@/components/layout/Footer";
 import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentBanner";
@@ -209,11 +209,7 @@ function App({ prerenderPath }: { prerenderPath?: string } = {}) {
           <AnalyticsConsentBanner />
           <AuthInitializer>
             <Suspense
-              fallback={
-                <div className="min-h-[100dvh] flex items-center justify-center">
-                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                </div>
-              }
+              fallback={<PageLoading />}
             >
               <Routes>
                 {/* All pages wrapped in AppLayout (IconRail + BottomNav) */}

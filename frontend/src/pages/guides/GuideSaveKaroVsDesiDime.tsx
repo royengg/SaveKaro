@@ -1,3 +1,4 @@
+import { GUIDE_LINKS, GUIDE_LOOKS } from "@/lib/guideLooks";
 import { Link } from "react-router-dom";
 import ContentPageShell from "@/components/content/ContentPageShell";
 import { SectionTitle } from "@/components/content/SectionTitle";
@@ -38,21 +39,23 @@ export default function GuideSaveKaroVsDesiDime() {
       title="SaveKaro vs DesiDime for Indian shopping deals"
       summary="Both are free to browse. SaveKaro suits shoppers who want a feed of shared offers and alerts for incoming matches. DesiDime suits shoppers who want forums and store coupon pages alongside deals."
       lastUpdated={LAST_UPDATED}
+      quickLinks={GUIDE_LINKS}
+      {...GUIDE_LOOKS["savekaro-vs-desidime"]}
     >
-      <section className="space-y-3" id="comparison" aria-labelledby="comparison-title">
-        <h2 id="comparison-title" className="text-base font-semibold text-foreground">What each site offers</h2>
-        <div className="space-y-3">
+      <section className="content-wide" id="comparison" aria-labelledby="comparison-title">
+        <h2 id="comparison-title" className="sr-only">What each site offers</h2>
+        <div className="page-panel page-rows">
           {comparisons.map(({ topic, savekaro, desidime }) => (
-            <div className="space-y-2 rounded-2xl bg-secondary/65 p-4" key={topic}>
-              <h3 className="font-semibold text-foreground">{topic}</h3>
-              <dl className="grid gap-3 sm:grid-cols-2 sm:gap-5">
+            <div className="content-compare" key={topic}>
+              <h3>{topic}</h3>
+              <dl>
                 <div>
-                  <dt className="font-medium text-foreground">SaveKaro</dt>
-                  <dd className="text-muted-foreground">{savekaro}</dd>
+                  <dt>SaveKaro</dt>
+                  <dd>{savekaro}</dd>
                 </div>
                 <div>
-                  <dt className="font-medium text-foreground">DesiDime</dt>
-                  <dd className="text-muted-foreground">{desidime}</dd>
+                  <dt>DesiDime</dt>
+                  <dd>{desidime}</dd>
                 </div>
               </dl>
             </div>
