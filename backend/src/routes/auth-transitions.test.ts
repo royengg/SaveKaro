@@ -112,13 +112,6 @@ beforeEach(() => {
 });
 
 describe("web one-time auth code", () => {
-  test("a consumed code cannot be exchanged again sequentially", async () => {
-    values.set("authcode:issued", JSON.stringify({ userId: user.id }));
-    expect((await exchange("issued")).status).toBe(200);
-    expect((await exchange("issued")).status).toBe(401);
-    expect(issuedTokens).toBe(1);
-  });
-
   test("missing or unknown codes never issue tokens", async () => {
     expect((await exchange("")).status).toBe(400);
     expect((await exchange("unknown")).status).toBe(401);

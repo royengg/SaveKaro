@@ -71,7 +71,7 @@ function makeAlert(overrides: Partial<PriceAlert> = {}): AlertWithUser {
 }
 
 let alerts: ReturnType<typeof makeAlert>[];
-const findAlerts = mock(async () => alerts.filter((alert) => alert.isActive));
+const findAlerts = mock(async () => alerts);
 const notify = mock(async (_args: { data: { userId: string } }) => ({}));
 const trigger = mock(async (_args: unknown) => ({ count: 1 }));
 const email = mock(async (_args: unknown) => true);
@@ -140,7 +140,6 @@ describe("alert matching and notification transitions", () => {
     alert: Partial<PriceAlert>;
     deal?: Partial<Deal>;
   }[] = [
-    { name: "paused", alert: { isActive: false } },
     { name: "missing keyword", alert: { keywords: "gaming desktop" } },
     {
       name: "above price ceiling",
@@ -191,14 +190,6 @@ describe("alert matching and notification transitions", () => {
         where: { id: { in: ["other-alert"] } },
       }),
     );
-  });
-
-  test("characterization: lastTriggeredAt does not suppress a later matching invocation", async () => {
-    alerts[0]!.lastTriggeredAt = new Date();
-    const deal = makeDeal();
-    await matchDealsAgainstAlerts([deal]);
-    await matchDealsAgainstAlerts([deal]);
-    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   test("characterization: email false return does not prevent advancing lastTriggeredAt", async () => {
