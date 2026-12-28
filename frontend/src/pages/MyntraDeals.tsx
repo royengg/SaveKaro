@@ -1,3 +1,4 @@
+import { ShoppingBag } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -9,7 +10,6 @@ import {
 } from "@savekaro/content/myntra-deals";
 import ContentPageShell from "@/components/content/ContentPageShell";
 import { SectionTitle } from "@/components/content/SectionTitle";
-import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 
 function readInitialOffers(): { offers: MyntraOffer[]; loadedAt: number } | undefined {
@@ -45,12 +45,11 @@ export default function MyntraDeals() {
     <ContentPageShell
       title="Myntra deals in India"
       summary="Follow recent Myntra offers from SaveKaro’s deal feed. Compare the listed prices and confirm your size, offer terms, and final total on Myntra."
+      icon={ShoppingBag}
+      accent="liked"
     >
-      <section className="space-y-3" aria-label="Latest Myntra offers" id="myntra-offers">
-        <div className="space-y-1">
-          <SectionTitle>Latest offers</SectionTitle>
-          <p className="text-muted-foreground">Prices and availability may change after a deal is posted.</p>
-        </div>
+      <section className="content-wide" aria-label="Latest Myntra offers" id="myntra-offers">
+        <h2 className="sr-only">Latest offers</h2>
         <div
           id={MYNTRA_OFFERS_SLOT}
           dangerouslySetInnerHTML={data ? { __html: renderMyntraOffers(data) } : undefined}
@@ -61,12 +60,12 @@ export default function MyntraDeals() {
         {isError && data === undefined && (
           <div className="myntra-offer-message flex flex-wrap items-center justify-between gap-3">
             <p role="status">Myntra deals couldn’t load.</p>
-            <Button variant="secondary" onClick={() => void refetch()}>Try again</Button>
+            <button type="button" className="deal-action" onClick={() => void refetch()}>Try again</button>
           </div>
         )}
       </section>
 
-      <section className="space-y-2 border-t border-border/60 pt-5">
+      <section>
         <SectionTitle>How to check a Myntra offer</SectionTitle>
         <p>
           Open the deal to see the original listing and any community comments.
@@ -78,7 +77,7 @@ export default function MyntraDeals() {
         </Link>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>Follow a product you’re waiting to buy</SectionTitle>
         <p>
           Sign in to save a Myntra product link or keyword as a price alert.

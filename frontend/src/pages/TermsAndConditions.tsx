@@ -1,3 +1,4 @@
+import { ScrollText } from "lucide-react";
 import { Link } from "react-router-dom";
 import LegalPageShell from "@/components/legal/LegalPageShell";
 
@@ -10,16 +11,18 @@ export default function TermsAndConditions() {
     <LegalPageShell
       title="Terms & Conditions"
       summary="These terms govern your use of SaveKaro and apply to all visitors and users."
+      icon={ScrollText}
+      accent="ink"
       lastUpdated={LAST_UPDATED}
     >
-      <section className="space-y-2">
+      <section>
         <SectionTitle>1. Acceptance of Terms</SectionTitle>
         <p>
           By accessing or using SaveKaro, you agree to these Terms & Conditions
           and our{" "}
           <Link
             to="/privacy-policy"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             Privacy Policy
           </Link>
@@ -27,7 +30,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>2. Platform Purpose</SectionTitle>
         <p>
           SaveKaro is a deal discovery and aggregation platform. Deal data can
@@ -40,7 +43,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>3. External Merchant Responsibility</SectionTitle>
         <p>
           Purchases happen on third-party merchant websites. SaveKaro does not
@@ -49,14 +52,14 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>4. Affiliate Relationships</SectionTitle>
         <p>
           Some outbound links may be affiliate links. Affiliate details are
           explained in the{" "}
           <Link
             to="/affiliate-disclosure"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             Affiliate Disclosure
           </Link>
@@ -64,7 +67,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>5. User Conduct</SectionTitle>
         <p>
           You agree not to misuse the platform, post misleading content, attempt
@@ -72,7 +75,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>6. User Submissions</SectionTitle>
         <p>
           By submitting deals or comments, you confirm you have rights to that
@@ -81,7 +84,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>7. Intellectual Property</SectionTitle>
         <p>
           SaveKaro branding and platform materials belong to SaveKaro or its
@@ -90,7 +93,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>8. Limitation of Liability</SectionTitle>
         <p>
           To the maximum extent permitted by law, SaveKaro is provided on an
@@ -99,7 +102,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>9. Updates and Termination</SectionTitle>
         <p>
           We may update these terms, suspend abusive accounts, or modify
@@ -107,7 +110,7 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>10. Governing Law</SectionTitle>
         <p>
           These terms are governed by applicable laws in India, without
@@ -116,20 +119,20 @@ export default function TermsAndConditions() {
         </p>
       </section>
 
-      <section className="space-y-2">
+      <section>
         <SectionTitle>11. Contact</SectionTitle>
         <p>
           For questions about these terms, email{" "}
           <a
             href="mailto:rudrakshroystudy@gmail.com"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             rudrakshroystudy@gmail.com
           </a>{" "}
           or use the{" "}
           <Link
             to="/contact"
-            className="font-medium underline underline-offset-2"
+            className="buyer-text-link"
           >
             Contact
           </Link>{" "}

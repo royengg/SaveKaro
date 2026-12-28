@@ -1,209 +1,126 @@
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getCurrencySymbol } from "@/lib/currency";
 
-interface PriceHistoryData {
-  id: string;
-  price: string;
-  createdAt: string;
-  source?: string;
-}
-
 interface PriceHistoryChartProps {
-  data: PriceHistoryData[];
+  data: ReadonlyArray<{ id: string; price: string; createdAt: string }>;
   currency?: string;
 }
 
-interface PriceChartPoint {
-  date: string;
+interface PricePoint {
+  time: number;
   price: number;
-  fullDate: string;
 }
 
-interface PriceHistoryTooltipProps {
-  active?: boolean;
-  payload?: ReadonlyArray<{
-    payload?: unknown;
-    value?: unknown;
-  }>;
-  currency: string;
-}
-
-const formatDate = (dateString: string): string => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString("en-US", {
-    month: "short",
+const formatDay = (time: number, withYear = false) =>
+  new Date(time).toLocaleDateString("en-IN", {
     day: "numeric",
+    month: "short",
+    year: withYear ? "numeric" : undefined,
   });
-};
 
-const formatPrice = (value: number, currency: string): string => {
-  const symbol = getCurrencySymbol(currency);
-  return `${symbol}${value.toLocaleString(currency === "INR" ? "en-IN" : "en-US")}`;
-};
+export default function PriceHistoryChart({ data, currency = "INR" }: PriceHistoryChartProps) {
+  const points: PricePoint[] = data
+    .map((item) => ({ time: Date.parse(item.createdAt), price: Number.parseFloat(item.price) }))
+    .filter((point) => Number.isFinite(point.time) && Number.isFinite(point.price))
+    .sort((a, b) => a.time - b.time);
 
-function PriceHistoryTooltip({
-  active,
-  payload,
-  currency,
-}: PriceHistoryTooltipProps) {
-  const tooltipEntry = payload?.[0];
-  const chartPoint = tooltipEntry?.payload as PriceChartPoint | undefined;
-  const price = Number(tooltipEntry?.value);
+  if (points.length === 0) return null;
 
-  if (!active || !chartPoint || !Number.isFinite(price)) {
-    return null;
-  }
+  const formatPrice = (value: number) =>
+    `${getCurrencySymbol(currency)}${value.toLocaleString(currency === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: 2 })}`;
 
-  return (
-    <div className="bg-background border rounded-lg shadow-lg p-3">
-      <p className="text-sm text-muted-foreground">{chartPoint.fullDate}</p>
-      <p className="text-lg font-bold text-primary">
-        {formatPrice(price, currency)}
-      </p>
-    </div>
-  );
-}
-
-export default function PriceHistoryChart({
-  data,
-  currency = "INR",
-}: PriceHistoryChartProps) {
-  // Early return for empty or invalid data
-  if (!data || data.length === 0) {
-    return null;
-  }
-
-  // Transform data for the chart
-  const chartData: PriceChartPoint[] = data
-    .map((item) => ({
-      date: formatDate(item.createdAt),
-      price: parseFloat(item.price),
-      fullDate: new Date(item.createdAt).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      }),
-    }))
-    .filter((item) => !isNaN(item.price))
-    .sort(
-      (a, b) => new Date(a.fullDate).getTime() - new Date(b.fullDate).getTime(),
-    );
-
-  // Return null if no valid data after filtering
-  if (chartData.length === 0) {
-    return null;
-  }
-
-  // Calculate min and max for Y axis with padding
-  const prices = chartData.map((d) => d.price);
-  const minPrice = Math.min(...prices);
-  const maxPrice = Math.max(...prices);
-  const padding = (maxPrice - minPrice) * 0.1 || maxPrice * 0.1;
-
-  // Calculate if price went up or down
-  const firstPrice = chartData[0]?.price || 0;
-  const lastPrice = chartData[chartData.length - 1]?.price || 0;
-  const priceChange = lastPrice - firstPrice;
-  const priceChangePercent =
-    firstPrice > 0 ? ((priceChange / firstPrice) * 100).toFixed(1) : 0;
-
-  if (chartData.length < 2) {
-    return (
-      <div className="bg-secondary/50 rounded-xl p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Not enough price data to show a chart.
-        </p>
-        {chartData[0] && (
-          <p className="mt-2 font-medium">
-            Current price: {formatPrice(chartData[0].price, currency)}
-          </p>
-        )}
-      </div>
-    );
-  }
+  const prices = points.map((point) => point.price);
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const first = points[0];
+  const last = points[points.length - 1];
+  const pad = (high - low) * 0.15 || high * 0.1 || 1;
+  const stats = [
+    ["Latest", last.price],
+    ["Lowest", low],
+    ["Highest", high],
+  ] as const;
 
   return (
-    <div className="bg-secondary/30 rounded-xl p-4">
-      {/* Price change indicator */}
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <p className="text-sm text-muted-foreground">Price trend</p>
-          <p className="text-2xl font-bold">
-            {formatPrice(lastPrice, currency)}
-          </p>
-        </div>
-        {priceChange !== 0 && (
-          <div
-            className={`text-right ${
-              priceChange < 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
-            }`}
-          >
-            <p className="text-sm font-medium">
-              {priceChange < 0 ? "↓" : "↑"}{" "}
-              {formatPrice(Math.abs(priceChange), currency)}
-            </p>
-            <p className="text-xs">
-              {priceChange < 0 ? "" : "+"}
-              {priceChangePercent}% since first tracked
-            </p>
+    <div className="price-history">
+      <dl className="price-stats">
+        {stats.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{formatPrice(value)}</dd>
           </div>
-        )}
-      </div>
+        ))}
+      </dl>
 
-      {/* Chart */}
-      <div className="h-48">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-            <XAxis
-              dataKey="date"
-              stroke="var(--muted-foreground)"
-              fontSize={12}
-              tickLine={false}
-              axisLine={false}
-            />
-            <YAxis
-              domain={[minPrice - padding, maxPrice + padding]}
-              stroke="var(--muted-foreground)"
-              fontSize={12}
-              tickLine={false}
-              axisLine={false}
-              tickFormatter={(value) => formatPrice(value, currency)}
-              width={80}
-            />
-            <Tooltip
-              content={({ active, payload }) => (
-                <PriceHistoryTooltip
-                  active={active}
-                  payload={payload}
-                  currency={currency}
+      {last.time > first.time ? (
+        <>
+          <div className="mt-5 h-52" aria-hidden="true">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={points} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis
+                  dataKey="time"
+                  type="number"
+                  scale="time"
+                  domain={["dataMin", "dataMax"]}
+                  tickCount={4}
+                  minTickGap={32}
+                  tickFormatter={(time: number) => formatDay(time)}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
                 />
-              )}
-            />
-            <Line
-              type="monotone"
-              dataKey="price"
-              stroke="var(--primary)"
-              strokeWidth={2}
-              dot={{ fill: "var(--primary)", strokeWidth: 0, r: 4 }}
-              activeDot={{ r: 6, fill: "var(--primary)" }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Legend */}
-      <p className="text-xs text-muted-foreground text-center mt-2">
-        {chartData.length} price points tracked
-      </p>
+                <YAxis
+                  domain={[Math.max(0, low - pad), high + pad]}
+                  tickCount={4}
+                  tickFormatter={(value: number) => formatPrice(Math.round(value))}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={64}
+                />
+                <Tooltip
+                  isAnimationActive={false}
+                  cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
+                  content={({ active, payload }) => {
+                    const point = payload?.[0]?.payload as PricePoint | undefined;
+                    if (!active || !point) return null;
+                    return (
+                      <div className="page-panel rounded-xl px-3 py-2">
+                        <p className="text-sm font-semibold tabular-nums">{formatPrice(point.price)}</p>
+                        <p className="text-xs text-muted-foreground">{formatDay(point.time, true)}</p>
+                      </div>
+                    );
+                  }}
+                />
+                {/* A price holds until the next check, so the line steps. */}
+                <Area
+                  type="stepAfter"
+                  dataKey="price"
+                  baseValue="dataMin"
+                  stroke="var(--chart-line)"
+                  strokeWidth={2}
+                  fill="var(--chart-line)"
+                  fillOpacity={0.1}
+                  dot={points.length <= 12 ? { r: 4, fill: "var(--chart-line)", fillOpacity: 1, stroke: "var(--card)", strokeWidth: 2 } : false}
+                  activeDot={{ r: 5, fill: "var(--chart-line)", stroke: "var(--card)", strokeWidth: 2 }}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          <table className="sr-only">
+            <caption>Price history</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Price</th></tr></thead>
+            <tbody>
+              {points.map((point) => (
+                <tr key={point.time}><td>{formatDay(point.time, true)}</td><td>{formatPrice(point.price)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
     </div>
   );
 }

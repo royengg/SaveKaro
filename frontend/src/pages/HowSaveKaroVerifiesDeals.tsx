@@ -1,3 +1,4 @@
+import { CircleAlert, Filter, Layers, Link2, ShieldCheck, Tag, ThumbsUp } from "lucide-react";
 import ContentPageShell from "@/components/content/ContentPageShell";
 import { SectionTitle } from "@/components/content/SectionTitle";
 import { QUICK_LINKS } from "@/lib/navigation";
@@ -9,12 +10,13 @@ export default function HowSaveKaroVerifiesDeals() {
     <ContentPageShell
       title="How SaveKaro Verifies Deals"
       summary="SaveKaro does not promise that every deal is perfect, but it does try to reduce obvious bad links, duplicate posts, and low-value listings before they reach users."
-      eyebrow="Verification"
+      icon={ShieldCheck}
+      accent="drops"
       lastUpdated={LAST_UPDATED}
       quickLinks={QUICK_LINKS}
     >
-      <section className="space-y-2">
-        <SectionTitle>SaveKaro looks for real merchant links first</SectionTitle>
+      <section>
+        <SectionTitle icon={Link2} accent="trending">SaveKaro looks for real merchant links first</SectionTitle>
         <p>
           The first goal is to identify the actual store link behind a deal.
           If a merchant link is available in the post itself or in useful
@@ -23,8 +25,8 @@ export default function HowSaveKaroVerifiesDeals() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>Duplicate and low-value posts are filtered down</SectionTitle>
+      <section>
+        <SectionTitle icon={Layers} accent="today">Duplicate and low-value posts are filtered down</SectionTitle>
         <p>
           The platform checks for repeated deals and low-signal posts so the
           feed is not overwhelmed by the same listing in slightly different
@@ -33,8 +35,8 @@ export default function HowSaveKaroVerifiesDeals() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>Basic pricing signals are extracted</SectionTitle>
+      <section>
+        <SectionTitle icon={Tag} accent="drops">Basic pricing signals are extracted</SectionTitle>
         <p>
           SaveKaro tries to capture deal price, original price, and discount
           information when those values are available in the source material.
@@ -43,8 +45,8 @@ export default function HowSaveKaroVerifiesDeals() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>Question posts and weak posts can be rejected</SectionTitle>
+      <section>
+        <SectionTitle icon={Filter} accent="liked">Question posts and weak posts can be rejected</SectionTitle>
         <p>
           Not every community post is actually a deal. Support posts, low-detail
           posts, or posts that do not have enough signal can be skipped so they
@@ -52,8 +54,8 @@ export default function HowSaveKaroVerifiesDeals() {
         </p>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>Community signals still matter</SectionTitle>
+      <section>
+        <SectionTitle icon={ThumbsUp} accent="trending">Community signals still matter</SectionTitle>
         <p>
           Saves, votes, and comments help show whether a deal is getting useful
           attention. These signals help, but they do not replace final checking
@@ -61,7 +63,7 @@ export default function HowSaveKaroVerifiesDeals() {
         </p>
       </section>
 
-      <section className="space-y-2 rounded-2xl bg-secondary/65 p-4" id="verification-example">
+      <section className="content-callout" id="verification-example">
         <SectionTitle>Checking a ₹599 Amazon listing</SectionTitle>
         <p>
           On December 2, 2026, SaveKaro listed a 250 ml black AGARO Elite rechargeable
@@ -74,8 +76,8 @@ export default function HowSaveKaroVerifiesDeals() {
         </a>
       </section>
 
-      <section className="space-y-2">
-        <SectionTitle>What SaveKaro cannot guarantee</SectionTitle>
+      <section>
+        <SectionTitle icon={CircleAlert} accent="ink">What SaveKaro cannot guarantee</SectionTitle>
         <p>
           SaveKaro cannot guarantee stock, size availability, exact merchant
           variant pages, bank-offer eligibility, shipping terms, or how long a

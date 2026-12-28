@@ -1,21 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { PageBackButton } from "@/components/navigation/PageBackButton";
+import { Crown, Gem, Trophy, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Trophy,
-  Medal,
-  Award,
-  TrendingUp,
-  User,
-} from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, PageHeader, Segmented } from "@/components/layout/page-kit";
+import { PageShell } from "@/components/layout/PageShell";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
-import { useFilterStore } from "@/store/filterStore";
 import { cn } from "@/lib/utils";
-import Header from "@/components/layout/Header";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import "./leaderboard.css";
 
 interface LeaderboardEntry {
   id: string;
@@ -35,6 +29,19 @@ interface LeaderboardApiResponse {
   data: LeaderboardEntry[];
 }
 
+function HunterAvatar({ entry, className }: { entry: LeaderboardEntry; className?: string }) {
+  return (
+    <Avatar className={cn("shrink-0", className)}>
+      <AvatarImage src={entry.user.avatarUrl || ""} alt="" />
+      <AvatarFallback>
+        <User className="h-4 w-4" aria-hidden="true" />
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
+const hunterName = (entry: LeaderboardEntry) => entry.user.name || "Anonymous User";
+
 export function Leaderboard() {
   usePageMeta({
     title: "Leaderboard",
@@ -43,8 +50,8 @@ export function Leaderboard() {
   });
 
   const { user } = useAuthStore();
-  const { resetFilters } = useFilterStore();
-  const { data: topHunters = [], isError, error } = useQuery({
+  const [view, setView] = useState<"hunters" | "value">("hunters");
+  const { data: topHunters = [], isError, isLoading, error } = useQuery({
     queryKey: ["leaderboard", 100],
     queryFn: async ({ signal }) => {
       const response = (await api.getLeaderboard(100, signal)) as LeaderboardApiResponse;
@@ -61,201 +68,99 @@ export function Leaderboard() {
         return index >= 0 ? index + 1 : null;
       })()
     : null;
-  const softPanelClass = "surface-liquid-subtle rounded-[28px] p-4 md:p-5";
-  const heroMetaPillClass =
-    "surface-hero-pill inline-flex items-center rounded-full text-foreground/82";
-
-  const getRankIcon = (index: number) => {
-    switch (index) {
-      case 0:
-        return <Trophy className="h-5 w-5 text-amber-500" />;
-      case 1:
-        return <Medal className="h-5 w-5 text-slate-400" />;
-      case 2:
-        return <Award className="h-5 w-5 text-amber-700 dark:text-orange-400" />;
-      default:
-        return (
-          <span className="w-6 text-center text-base font-bold">{index + 1}</span>
-        );
-    }
-  };
+  const podium = topHunters.length >= 3 ? topHunters.slice(0, 3) : [];
+  const ranked = topHunters.slice(podium.length);
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.13),transparent_24%),radial-gradient(circle_at_top_right,rgba(244,114,182,0.1),transparent_26%),linear-gradient(180deg,#fff_0%,#fcfcfd_38%,#f8fafc_100%)] dark:bg-background dark:bg-none">
-      <Header />
-      <main className="mx-auto max-w-4xl px-4 py-5 pb-24 md:pb-10">
-        <PageBackButton to="/" onClick={resetFilters} />
+    <PageShell width="narrow">
+      <PageHeader
+        icon={Trophy}
+        accent="today"
+        title="Leaderboard"
+        meta={userRank ? `You're #${userRank} this week` : "This week"}
+      />
 
-        <section className="surface-liquid-glass mt-4 rounded-[28px] p-4 md:rounded-[30px] md:p-6">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(251,191,36,0.18),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(244,114,182,0.12),transparent_34%)]" />
-          <div className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-5">
-            <div className="flex items-start gap-3 md:gap-3.5">
-              <div className="surface-liquid-chip flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] md:h-12 md:w-12 md:rounded-[18px]">
-                <Trophy className="h-4.5 w-4.5 text-[#e60023] md:h-5 md:w-5" strokeWidth={2.2} />
-              </div>
-              <div>
-                <h1 className="text-[1.6rem] font-bold tracking-[-0.03em] text-foreground md:text-[1.9rem]">
-                  Leaderboard
-                </h1>
-                <div className="mt-2.5 flex flex-wrap gap-1.5 md:mt-3 md:gap-2">
-                  <span
-                    className={cn(
-                      heroMetaPillClass,
-                      "h-7 px-2.5 text-[11px] font-medium md:h-8 md:px-3 md:text-[12px]",
-                    )}
-                  >
-                    {topHunters.length} ranked hunters
-                  </span>
-                  {userRank ? (
-                    <span
-                      className={cn(
-                        heroMetaPillClass,
-                        "h-7 px-2.5 text-[11px] font-medium md:h-8 md:px-3 md:text-[12px]",
-                      )}
-                    >
-                      Your rank: #{userRank}
+      <Segmented
+        className="w-full"
+        label="Leaderboard"
+        value={view}
+        options={[
+          { value: "hunters", label: "Top Hunters" },
+          { value: "value", label: "Best Value Finds" },
+        ]}
+        onChange={setView}
+      />
+
+      {view === "value" ? (
+        <EmptyState className="page-panel mt-5" icon={Gem} accent="trending" title="Coming soon" />
+      ) : isLoading ? (
+        <div className="mt-5 space-y-4" role="status" aria-label="Loading leaderboard">
+          <Skeleton className="h-72 rounded-[20px]" />
+          <Skeleton className="h-64 rounded-[20px]" />
+        </div>
+      ) : topHunters.length === 0 ? (
+        <EmptyState
+          className="page-panel mt-5"
+          role={isError ? "alert" : undefined}
+          icon={Trophy}
+          accent="today"
+          title={isError ? "We couldn't load the leaderboard" : "No rankings yet this week"}
+          body={isError ? "Please try again later." : undefined}
+        />
+      ) : (
+        <>
+          {podium.length > 0 ? (
+            <ol className="podium" aria-label="Top three hunters">
+              {podium.map((entry, index) => (
+                <li key={entry.id} className="podium-place" data-place={index + 1}>
+                  <div className="podium-hunter">
+                    {index === 0 ? <Crown className="podium-crown" aria-hidden="true" /> : null}
+                    <HunterAvatar entry={entry} className="podium-avatar" />
+                    <h2 className="podium-name">{hunterName(entry)}</h2>
+                    <p className="podium-deals">{entry.weeklyDeals} deals</p>
+                  </div>
+                  <div className="podium-step">
+                    <span className="podium-rank">{index + 1}</span>
+                    <span className="podium-score">
+                      {entry.reputationScore.toLocaleString("en-IN")}
                     </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        <Tabs defaultValue="hunters" className="mt-5 w-full">
-          <TabsList className="surface-liquid-chip grid h-auto w-full grid-cols-2 rounded-full p-1">
-            <TabsTrigger
-              value="hunters"
-              className="min-h-10 rounded-full px-4 text-[13px] font-medium data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-[0_14px_24px_-22px_rgba(15,23,42,0.34)]"
-            >
-              Top Hunters
-            </TabsTrigger>
-            <TabsTrigger
-              value="value"
-              className="min-h-10 rounded-full px-4 text-[13px] font-medium data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-[0_14px_24px_-22px_rgba(15,23,42,0.34)]"
-            >
-              Best Value Finds
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="hunters" className="mt-4">
-            <section className={softPanelClass}>
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                    Weekly Top Hunters
-                  </h2>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {topHunters.map((entry, index) => (
-                  <div
-                    key={entry.id}
-                    className={cn(
-                      "rounded-[24px] border p-3 shadow-[0_16px_30px_-26px_rgba(15,23,42,0.24)] backdrop-blur-md md:p-4",
-                      index === 0
-                        ? "border-amber-200/80 bg-[radial-gradient(circle_at_top_right,rgba(251,191,36,0.18),transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.86),rgba(255,250,235,0.78))] dark:border-amber-400/25 dark:bg-amber-400/8 dark:bg-none"
-                        : index === 1
-                          ? "border-slate-200/80 bg-[radial-gradient(circle_at_top_right,rgba(148,163,184,0.16),transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.84),rgba(248,250,252,0.78))] dark:border-border dark:bg-secondary/70 dark:bg-none"
-                          : index === 2
-                            ? "border-amber-100/80 bg-[radial-gradient(circle_at_top_right,rgba(217,119,6,0.12),transparent_28%),linear-gradient(180deg,rgba(255,255,255,0.84),rgba(255,247,237,0.78))] dark:border-orange-400/25 dark:bg-orange-400/8 dark:bg-none"
-                            : "border-white/60 bg-[linear-gradient(180deg,rgba(255,255,255,0.8),rgba(255,255,255,0.62))] dark:border-border dark:bg-card dark:bg-none",
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="surface-liquid-chip flex h-11 w-11 shrink-0 items-center justify-center rounded-[18px]">
-                        {getRankIcon(index)}
-                      </div>
-
-                      <Avatar className="h-11 w-11 ring-4 ring-white/70 dark:ring-border shadow-[0_16px_26px_-22px_rgba(15,23,42,0.24)]">
-                        <AvatarImage src={entry.user.avatarUrl || ""} />
-                        <AvatarFallback>
-                          <User className="h-4 w-4" />
-                        </AvatarFallback>
-                      </Avatar>
-
-                      <div className="min-w-0 flex-1">
-                        <h3 className="truncate text-[15px] font-semibold tracking-[-0.01em]">
-                          {entry.user.name || "Anonymous User"}
-                        </h3>
-                        <div className="mt-1 flex flex-wrap gap-2">
-                          <span className="surface-liquid-chip inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-foreground/75">
-                            <TrendingUp className="h-3 w-3" />
-                            {entry.weeklyUpvotes} upvotes
-                          </span>
-                          <span className="surface-liquid-chip inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-medium text-foreground/75">
-                            {entry.weeklyDeals} deals
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 text-right">
-                        <div className="text-2xl font-bold tracking-[-0.03em] text-foreground">
-                          {entry.reputationScore}
-                        </div>
-                        <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                          points
-                        </div>
-                      </div>
-                    </div>
+                    <span className="podium-unit">points</span>
                   </div>
-                ))}
+                </li>
+              ))}
+            </ol>
+          ) : null}
 
-                {isError ? (
-                  <div
-                    role="alert"
-                    className="surface-liquid-glass rounded-[26px] px-5 py-10 text-center text-muted-foreground"
-                  >
-                    We couldn't load the leaderboard. Please try again later.
+          {ranked.length > 0 ? (
+            <ol className="page-panel page-rows mt-5" start={podium.length + 1}>
+              {ranked.map((entry, index) => (
+                <li
+                  key={entry.id}
+                  className={cn("page-row", entry.userId === user?.id && "bg-secondary")}
+                >
+                  <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">
+                    {podium.length + index + 1}
+                  </span>
+                  <HunterAvatar entry={entry} className="h-10 w-10" />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em]">
+                      {hunterName(entry)}
+                    </h2>
+                    <p className="truncate text-xs tabular-nums text-muted-foreground">
+                      {entry.weeklyDeals} deals · {entry.weeklyUpvotes.toLocaleString("en-IN")} upvotes
+                    </p>
                   </div>
-                ) : topHunters.length === 0 ? (
-                  <div className="surface-liquid-glass rounded-[26px] px-5 py-10 text-center text-muted-foreground">
-                    No rankings yet this week. Start posting deals!
-                  </div>
-                ) : null}
-              </div>
-            </section>
-          </TabsContent>
-
-          <TabsContent value="value" className="mt-4">
-            <section className="surface-liquid-glass rounded-[28px] px-6 py-12 text-center">
-              <div className="surface-liquid-chip mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[20px]">
-                <Award className="h-6 w-6 text-[#e60023]" strokeWidth={2.2} />
-              </div>
-              <h3 className="mb-2 text-xl font-semibold tracking-[-0.02em]">
-                Coming Soon
-              </h3>
-              <p className="mx-auto max-w-md text-sm leading-6 text-muted-foreground">
-                We're crunching the numbers to find the absolute best value
-                deals.
-              </p>
-            </section>
-          </TabsContent>
-        </Tabs>
-
-        {user && userRank && userRank > 10 && (
-          <div className="surface-liquid-glass fixed inset-x-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom)+10px)] z-40 rounded-[22px] px-4 py-3 md:inset-x-auto md:right-8 md:w-[320px]">
-            <div className="flex items-center gap-3">
-              <div className="surface-liquid-chip flex h-10 w-10 items-center justify-center rounded-[16px]">
-                <span className="text-sm font-bold">#{userRank}</span>
-              </div>
-              <Avatar className="h-9 w-9">
-                  <AvatarImage src={user.avatarUrl || ""} />
-                  <AvatarFallback>You</AvatarFallback>
-                </Avatar>
-              <div>
-                <p className="text-[14px] font-semibold">You are climbing</p>
-                <p className="text-[12px] text-muted-foreground">
-                  Current weekly rank: #{userRank}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-    </div>
+                  <span className="text-lg font-[650] tabular-nums tracking-[-0.03em]">
+                    {entry.reputationScore.toLocaleString("en-IN")}
+                    <span className="sr-only"> points</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </>
+      )}
+    </PageShell>
   );
 }
 

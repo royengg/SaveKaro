@@ -1,0 +1,12 @@
+Category photos, cut out from:
+Unsplash License (https://unsplash.com/license), images.unsplash.com/photo-<id>:
+gaming              1618384887929-16ec33fab9ef
+electronics         1505740420928-5e560c06d30e
+fashion             1543163521-1bf539c55dd2
+beauty              1586495777744-4413f21062fa
+travel              1622560480605-d83c853bc5c3 (maker's mark retouched out)
+mobile-accessories  1580910051074-3eb694886505
+books-stationery    1543002588-bfa74002ed7e
+food-groceries      1523049673857-eb18f1d7b578
+home-kitchen        1590794056226-79ef3a8147e1
+other               1485955900006-10f4d324d411

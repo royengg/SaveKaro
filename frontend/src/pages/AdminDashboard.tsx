@@ -1,18 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
+import { ExternalLink, Medal, Package, ShieldCheck, Target, Trash2, type LucideIcon } from "lucide-react";
+import { PageShell } from "@/components/layout/PageShell";
+import { EmptyState, Field, PageHeader, Segmented, type Accent } from "@/components/layout/page-kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
@@ -50,12 +42,73 @@ interface AdminUserDeal {
   createdAt?: string;
 }
 
+type AdminTab = "challenges" | "badges" | "deals";
+
+const TABS: ReadonlyArray<{ value: AdminTab; label: string }> = [
+  { value: "challenges", label: "Challenges" },
+  { value: "badges", label: "Badges" },
+  { value: "deals", label: "User deals" },
+];
+
+const formatDay = (value: string) =>
+  new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** One panel of rows with matching loading, error and empty states. */
+function AdminList({
+  icon,
+  accent,
+  noun,
+  isLoading,
+  isError,
+  isEmpty,
+  children,
+}: {
+  icon: LucideIcon;
+  accent: Accent;
+  noun: string;
+  isLoading: boolean;
+  isError: boolean;
+  isEmpty: boolean;
+  children: ReactNode;
+}) {
+  if (isLoading) {
+    return (
+      <div className="page-panel page-rows" aria-busy="true" aria-label={`Loading ${noun}`}>
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="page-row">
+            <Skeleton className="h-10 w-10 rounded-xl" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-2/5" />
+              <Skeleton className="h-3 w-3/5" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="page-panel">
+        <EmptyState icon={icon} accent={accent} title={`Couldn't load ${noun}`} role="alert" />
+      </div>
+    );
+  }
+  if (isEmpty) {
+    return (
+      <div className="page-panel">
+        <EmptyState icon={icon} accent={accent} title={`No ${noun} yet`} />
+      </div>
+    );
+  }
+  return <ul className="page-panel page-rows">{children}</ul>;
+}
+
 export function AdminDashboard() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
   const isAdmin = Boolean(user?.isAdmin);
-  const [activeTab, setActiveTab] = useState("challenges");
+  const [activeTab, setActiveTab] = useState<AdminTab>("challenges");
 
   // Challenge Form State
   const [challengeTitle, setChallengeTitle] = useState("");
@@ -74,7 +127,7 @@ export function AdminDashboard() {
     '{"type": "reputation", "threshold": 100}',
   );
 
-  const { data: challenges = [], isError: isChallengesError } = useQuery({
+  const { data: challenges = [], isError: isChallengesError, isLoading: isChallengesLoading } = useQuery({
     queryKey: ["admin", "challenges"],
     queryFn: async ({ signal }) => {
       const response = (await api.getChallenges(signal)) as AdminApiResponse<AdminChallenge[]>;
@@ -83,7 +136,7 @@ export function AdminDashboard() {
     enabled: isAdmin,
     staleTime: 1000 * 60,
   });
-  const { data: badges = [], isError: isBadgesError } = useQuery({
+  const { data: badges = [], isError: isBadgesError, isLoading: isBadgesLoading } = useQuery({
     queryKey: ["admin", "badges"],
     queryFn: async ({ signal }) => {
       const response = (await api.getBadges(signal)) as AdminApiResponse<AdminBadge[]>;
@@ -92,7 +145,7 @@ export function AdminDashboard() {
     enabled: isAdmin,
     staleTime: 1000 * 60,
   });
-  const { data: userDeals = [], isError: isUserDealsError } = useQuery({
+  const { data: userDeals = [], isError: isUserDealsError, isLoading: isUserDealsLoading } = useQuery({
     queryKey: ["admin", "user-deals"],
     queryFn: async ({ signal }) => {
       const response = (await api.getDeals({
@@ -183,290 +236,132 @@ export function AdminDashboard() {
     }
   };
 
+  const deleteDeal = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this deal?")) return;
+    try {
+      await api.deleteDeal(id);
+      toast.success("Deal deleted");
+      void queryClient.invalidateQueries({ queryKey: ["admin", "user-deals"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete deal");
+    }
+  };
+
   return (
-    <div className="container py-8 max-w-[calc(100vw-32px)] md:max-w-6xl overflow-hidden">
-      <h1 className="text-3xl font-bold mb-8">Admin Dashboard</h1>
+    <PageShell width="wide">
+      <PageHeader icon={ShieldCheck} title="Admin" />
+      <Segmented label="Admin section" value={activeTab} options={TABS} onChange={setActiveTab} className="mb-6 max-sm:grid" />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-6 flex-wrap h-auto">
-          <TabsTrigger value="challenges">Challenges</TabsTrigger>
-          <TabsTrigger value="badges">Badges</TabsTrigger>
+      {activeTab === "challenges" ? (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+          <form onSubmit={onCreateChallenge} className="page-panel grid gap-4 p-5 sm:grid-cols-2 md:p-6">
+            <h2 className="text-base font-semibold tracking-[-0.015em] sm:col-span-2">New challenge</h2>
+            <Field id="challenge-title" label="Title" className="sm:col-span-2">
+              <input id="challenge-title" className="page-field" value={challengeTitle} onChange={(e) => setChallengeTitle(e.target.value)} placeholder="e.g. Best Tech Deal Under ₹1000" />
+            </Field>
+            <Field id="challenge-description" label="Description" className="sm:col-span-2">
+              <input id="challenge-description" className="page-field" value={challengeDesc} onChange={(e) => setChallengeDesc(e.target.value)} />
+            </Field>
+            <Field id="challenge-start" label="Starts">
+              <input id="challenge-start" className="page-field" type="datetime-local" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            </Field>
+            <Field id="challenge-end" label="Ends">
+              <input id="challenge-end" className="page-field" type="datetime-local" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            </Field>
+            <Field id="challenge-criteria" label="Criteria (JSON)" className="sm:col-span-2">
+              <input id="challenge-criteria" className="page-field font-mono" value={criteria} onChange={(e) => setCriteria(e.target.value)} />
+            </Field>
+            <button type="submit" className="deal-action sm:col-span-2">Create challenge</button>
+          </form>
 
-          <TabsTrigger value="deals">User Deals</TabsTrigger>
-        </TabsList>
-
-        {/* Challenges Tab */}
-        <TabsContent value="challenges">
-          <div className="grid gap-8 md:grid-cols-2">
-            {/* Create Form */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Create Challenge</CardTitle>
-                <CardDescription>Launch a new weekly challenge</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={onCreateChallenge} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Title</Label>
-                    <Input
-                      value={challengeTitle}
-                      onChange={(e) => setChallengeTitle(e.target.value)}
-                      placeholder="e.g. Best Tech Deal Under ₹1000"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Description</Label>
-                    <Input
-                      value={challengeDesc}
-                      onChange={(e) => setChallengeDesc(e.target.value)}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Start Date</Label>
-                      <Input
-                        type="datetime-local"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>End Date</Label>
-                      <Input
-                        type="datetime-local"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Criteria (JSON)</Label>
-                    <Input
-                      value={criteria}
-                      onChange={(e) => setCriteria(e.target.value)}
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full">
-                    Create Challenge
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-
-            {/* List */}
-            <div className="space-y-4">
-              <h3 className="font-semibold text-lg">Active Challenges</h3>
-              {isChallengesError ? (
-                <p role="alert" className="text-destructive">
-                  Challenges couldn't be loaded.
-                </p>
-              ) : challenges.length === 0 && (
-                <p className="text-muted-foreground">No active challenges</p>
-              )}
-              {challenges.map((challenge) => (
-                <Card key={challenge.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex justify-between items-start">
-                      <CardTitle className="text-lg">
-                        {challenge.title}
-                      </CardTitle>
-                      <Badge
-                        variant={challenge.isActive ? "default" : "secondary"}
-                      >
-                        {challenge.isActive ? "Active" : "Inactive"}
-                      </Badge>
-                    </div>
-                    <CardDescription>
-                      Ends {new Date(challenge.endDate).toLocaleDateString()}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm">{challenge.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </TabsContent>
-
-        {/* Badges Tab */}
-        <TabsContent value="badges">
-          <div className="grid gap-8 md:grid-cols-2">
-            {/* Create Badge Form */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Create Badge</CardTitle>
-                <CardDescription>Add a new achievement badge</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleCreateBadge} className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Name</Label>
-                      <Input
-                        value={badgeName}
-                        onChange={(e) => setBadgeName(e.target.value)}
-                        placeholder="e.g. Hot Finder"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Slug</Label>
-                      <Input
-                        value={badgeSlug}
-                        onChange={(e) => setBadgeSlug(e.target.value)}
-                        placeholder="hot-finder"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Icon (Emoji)</Label>
-                      <Input
-                        value={badgeIcon}
-                        onChange={(e) => setBadgeIcon(e.target.value)}
-                        placeholder="🔥"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Tier</Label>
-                      <Input
-                        value={badgeTier}
-                        onChange={(e) => setBadgeTier(e.target.value)}
-                        placeholder="BRONZE"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Description</Label>
-                    <Input
-                      value={badgeDesc}
-                      onChange={(e) => setBadgeDesc(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Criteria (JSON)</Label>
-                    <Input
-                      value={badgeCriteria}
-                      onChange={(e) => setBadgeCriteria(e.target.value)}
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full">
-                    Create Badge
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-
-            {/* List */}
-            <div className="space-y-4">
-              <h3 className="font-semibold text-lg">System Badges</h3>
-              {isBadgesError ? (
-                <p role="alert" className="text-destructive">
-                  Badges couldn't be loaded.
-                </p>
-              ) : null}
-              {badges.map((badge) => (
-                <div
-                  key={badge.id}
-                  className="flex items-start gap-3 p-4 border rounded-lg"
-                >
-                  <div className="text-3xl">{badge.icon}</div>
-                  <div>
-                    <h4 className="font-bold flex items-center gap-2">
-                      {badge.name}
-                      <Badge variant="outline" className="text-xs">
-                        {badge.tier}
-                      </Badge>
-                    </h4>
-                    <p className="text-sm text-muted-foreground">
-                      {badge.description}
-                    </p>
-                  </div>
+          <AdminList icon={Target} accent="trending" noun="challenges" isLoading={isChallengesLoading} isError={isChallengesError} isEmpty={challenges.length === 0}>
+            {challenges.map((challenge) => (
+              <li key={challenge.id} className="page-row items-start">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium leading-snug">{challenge.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{challenge.description}</p>
+                  <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">Ends {formatDay(challenge.endDate)}</p>
                 </div>
-              ))}
-            </div>
-          </div>
-        </TabsContent>
+                <span className="page-chip" data-tint={challenge.isActive ? "green" : undefined}>
+                  {challenge.isActive ? "Active" : "Inactive"}
+                </span>
+              </li>
+            ))}
+          </AdminList>
+        </div>
+      ) : null}
 
-        {/* User Deals Tab */}
-        <TabsContent value="deals">
-          <Card>
-            <CardHeader>
-              <CardTitle>User Submitted Deals</CardTitle>
-              <CardDescription>Manage deals submitted by users</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {isUserDealsError ? (
-                  <p role="alert" className="text-destructive">
-                    User deals couldn't be loaded.
-                  </p>
-                ) : userDeals.length === 0 && (
-                  <p className="text-muted-foreground">No user deals found.</p>
-                )}
-                {userDeals.map((deal) => (
-                  <div
-                    key={deal.id}
-                    className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 p-4 border rounded-lg"
-                  >
-                    <div>
-                      <h4 className="font-bold line-clamp-1">
-                        <a
-                          href={deal.productUrl || "#"}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="hover:underline"
-                        >
-                          {deal.title}
-                        </a>
-                      </h4>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Submitted by: {deal.submittedBy?.name || "Unknown"} |
-                        Price: {deal.dealPrice ? `₹${deal.dealPrice}` : "N/A"} |{" "}
-                        {deal.createdAt
-                          ? new Date(deal.createdAt).toLocaleDateString()
-                          : "N/A"}
-                      </p>
-                    </div>
-                    <div>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={async () => {
-                          if (
-                            confirm(
-                              "Are you sure you want to delete this deal?",
-                            )
-                          ) {
-                            try {
-                              await api.deleteDeal(deal.id);
-                              toast.success("Deal deleted");
-                              void queryClient.invalidateQueries({
-                                queryKey: ["admin", "user-deals"],
-                              });
-                            } catch (error) {
-                              toast.error(
-                                error instanceof Error
-                                  ? error.message
-                                  : "Failed to delete deal",
-                              );
-                            }
-                          }
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+      {activeTab === "badges" ? (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+          <form onSubmit={handleCreateBadge} className="page-panel grid grid-cols-2 gap-4 p-5 md:p-6">
+            <h2 className="col-span-2 text-base font-semibold tracking-[-0.015em]">New badge</h2>
+            <Field id="badge-name" label="Name">
+              <input id="badge-name" className="page-field" value={badgeName} onChange={(e) => setBadgeName(e.target.value)} placeholder="Hot Finder" />
+            </Field>
+            <Field id="badge-slug" label="Slug">
+              <input id="badge-slug" className="page-field" value={badgeSlug} onChange={(e) => setBadgeSlug(e.target.value)} placeholder="hot-finder" />
+            </Field>
+            <Field id="badge-icon" label="Emoji">
+              <input id="badge-icon" className="page-field" value={badgeIcon} onChange={(e) => setBadgeIcon(e.target.value)} placeholder="🔥" />
+            </Field>
+            <Field id="badge-tier" label="Tier">
+              <input id="badge-tier" className="page-field" value={badgeTier} onChange={(e) => setBadgeTier(e.target.value)} placeholder="BRONZE" />
+            </Field>
+            <Field id="badge-description" label="Description" className="col-span-2">
+              <input id="badge-description" className="page-field" value={badgeDesc} onChange={(e) => setBadgeDesc(e.target.value)} />
+            </Field>
+            <Field id="badge-criteria" label="Criteria (JSON)" className="col-span-2">
+              <input id="badge-criteria" className="page-field font-mono" value={badgeCriteria} onChange={(e) => setBadgeCriteria(e.target.value)} />
+            </Field>
+            <button type="submit" className="deal-action col-span-2">Create badge</button>
+          </form>
+
+          <AdminList icon={Medal} accent="today" noun="badges" isLoading={isBadgesLoading} isError={isBadgesError} isEmpty={badges.length === 0}>
+            {badges.map((badge) => (
+              <li key={badge.id} className="page-row">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-secondary text-2xl leading-none" aria-hidden="true">{badge.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium leading-snug">{badge.name}</h3>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{badge.description}</p>
+                </div>
+                <span className="page-chip capitalize">{badge.tier.toLowerCase()}</span>
+              </li>
+            ))}
+          </AdminList>
+        </div>
+      ) : null}
+
+      {activeTab === "deals" ? (
+        <AdminList icon={Package} accent="liked" noun="user deals" isLoading={isUserDealsLoading} isError={isUserDealsError} isEmpty={userDeals.length === 0}>
+          {userDeals.map((deal) => (
+            <li key={deal.id} className="page-row">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-medium leading-snug">
+                  {deal.productUrl ? (
+                    <a href={deal.productUrl} target="_blank" rel="noreferrer" className="group inline-flex max-w-full items-center gap-1.5 rounded underline-offset-4 hover:underline">
+                      <span className="line-clamp-2">{deal.title}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    deal.title
+                  )}
+                </h3>
+                <p className="mt-1 text-sm tabular-nums text-muted-foreground">
+                  {[
+                    deal.submittedBy?.name || "Unknown",
+                    deal.dealPrice ? `₹${Number(deal.dealPrice).toLocaleString("en-IN")}` : null,
+                    deal.createdAt ? formatDay(deal.createdAt) : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
+              <button type="button" className="page-icon-button" data-danger aria-label={`Delete ${deal.title}`} title="Delete deal" onClick={() => void deleteDeal(deal.id)}>
+                <Trash2 />
+              </button>
+            </li>
+          ))}
+        </AdminList>
+      ) : null}
+    </PageShell>
   );
 }
 
