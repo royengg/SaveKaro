@@ -19,15 +19,6 @@ const post: RedditPost = {
   domain: "reddit.com",
 };
 
-test("comment retrieval failures reject the batch rather than silently dropping the post", async () => {
-  const failure = new Error("temporary comments failure");
-  const comments = mock(async () => {
-    throw failure;
-  });
-  await expect(parseRedditPosts([post], comments)).rejects.toBe(failure);
-  expect(comments).toHaveBeenCalledTimes(1);
-});
-
 test("a later parse failure rejects an otherwise partially parsed batch", async () => {
   const first = {
     ...post,

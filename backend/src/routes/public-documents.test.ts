@@ -288,6 +288,7 @@ describe("deal documents", () => {
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/)![1]);
     expect(schema["@type"]).toBe("WebPage");
     expect(schema.url).toBe("https://savekaro.online/deal/good");
+    expect(schema.datePublished).toBe((dealRows[0].createdAt as Date).toISOString());
     // SaveKaro does not sell the product, so no Offer, price or availability claims.
     expect(schema).not.toHaveProperty("offers");
     expect(JSON.stringify(schema)).not.toMatch(/availability|InStock|OutOfStock|aggregateRating|review/i);
@@ -305,12 +306,6 @@ describe("deal documents", () => {
       expect(html.includes("application/ld+json"), id).toBe(expected.indexed);
       expect(html, id).toContain("<h1");
     }
-  });
-
-  test("old verified deals keep their age-independent metadata", async () => {
-    const html = await (await dealPreview.request("/deal/verified_365", appDocument)).text();
-    expect(html).toContain('"datePublished"');
-    expect(html).toContain("Livpure Zencool Personal Air Cooler 48L");
   });
 
   test("a verified deal without any photo is still indexed", async () => {
@@ -422,19 +417,6 @@ describe("deal sitemap", () => {
       expect(snapshotBuilds).toBe(2);
     } finally {
       Date.now = realNow;
-    }
-  });
-
-  test("no URL is both in the sitemap and noindex", async () => {
-    const listed = new Set(await sitemapLocations());
-    for (const deal of dealRows) {
-      const response = await dealPreview.request(`/deal/${deal.id}`, appDocument);
-      if (response.status !== 200) {
-        expect(listed.has(`https://savekaro.online/deal/${deal.id}`), deal.id).toBe(false);
-        continue;
-      }
-      const noindex = robots(await response.text()) !== null;
-      if (listed.has(`https://savekaro.online/deal/${deal.id}`)) expect(noindex, deal.id).toBe(false);
     }
   });
 

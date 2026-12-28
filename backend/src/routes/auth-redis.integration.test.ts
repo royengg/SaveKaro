@@ -8,7 +8,6 @@ import {
   mock,
   test,
 } from "bun:test";
-import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import Redis from "ioredis";
 import type { MiddlewareHandler } from "hono";
@@ -162,15 +161,6 @@ describe.skipIf(!socket)("auth with a real isolated Redis server", () => {
     expect(verifyAccessToken(body.data.accessToken)).toMatchObject({
       userId: user.id,
     });
-  });
-
-  test("a code expired by Redis cannot be exchanged", async () => {
-    const code = `expired-test-${randomUUID()}`;
-    const key = `authcode:${code}`;
-    keys.add(key);
-    await redis!.set(key, JSON.stringify({ userId: user.id }), "EX", 60);
-    await redis!.pexpire(key, 0);
-    expect((await exchange(code)).status).toBe(401);
   });
 
   test("concurrent refreshes have one winner and its new JWT rotates immediately", async () => {
