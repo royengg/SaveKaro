@@ -168,10 +168,6 @@ export function dealIndexability(
   return "unverified";
 }
 
-export function isDealIndexable(deal: DealSeoInput, signals: DealIndexSignals = {}, now = Date.now()): boolean {
-  return isIndexedReason(dealIndexability(deal, signals, now));
-}
-
 export function formatDealPrice(value: string | number | null | undefined, currency = "INR"): string | null {
   const amount = toAmount(value);
   if (amount === null) return null;
