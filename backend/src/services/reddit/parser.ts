@@ -434,7 +434,7 @@ const PRICE_SUM_PATTERN =
 // Indian posts often leave out the rupee sign: "@27,990", "at 799", "at 30k".
 // The number must stand alone, so "at 144Hz", "@ 50%" and "at 10:30" do not match.
 const BARE_RUPEE_PATTERN =
-  /(?:@\s*(?=\d{2})|\bat\s+(?:just\s+)?(?=\d{3}|\d,|\d+k\b))(\d[\d,]*(?:\.\d{1,2})?k?)(?![\w%:]|[.,]\d|\s*(?:%|(?:rs)?[a-z]*hz\b|am\b|pm\b))/i;
+  /(?:@\s*(?=\d{2})|\bat\s+(?:just\s+)?(?=\d{3}|\d{1,2},\d|\d+k\b))(\d[\d,]*(?:\.\d{1,2})?k?)(?![\w%:]|[.,]\d|\s*(?:%|(?:rs)?[a-z]*hz\b|am\b|pm\b))/i;
 
 // Money taken off the price is not the price: "₹2000 Coupon", "₹1,390 Off".
 const AMOUNT_OFF_PATTERN =
