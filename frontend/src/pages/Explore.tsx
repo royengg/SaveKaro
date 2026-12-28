@@ -424,7 +424,7 @@ export function Explore() {
     const deltaX = e.touches[0].clientX - touchStart.x;
     const deltaY = e.touches[0].clientY - touchStart.y;
     setTouchDelta({ x: deltaX, y: deltaY });
-    if (Math.abs(deltaY) > 10 || Math.abs(deltaX) > 10) setIsDragging(true);
+    if (Math.abs(deltaY) > 10) setIsDragging(true);
   };
 
   const handleTouchEnd = () => {
@@ -433,8 +433,6 @@ export function Explore() {
     if (Math.abs(touchDelta.y) > Math.abs(touchDelta.x)) {
       if (touchDelta.y < -threshold) goToNext("touch");
       else if (touchDelta.y > threshold) goToPrevious("touch");
-    } else {
-      if (touchDelta.x > threshold) handleSave();
     }
     setTouchStart(null);
     setTouchDelta({ x: 0, y: 0 });
@@ -507,10 +505,6 @@ export function Explore() {
   const dragY =
     isDragging && Math.abs(touchDelta.y) > Math.abs(touchDelta.x)
       ? touchDelta.y * 0.35
-      : 0;
-  const dragX =
-    isDragging && Math.abs(touchDelta.x) > Math.abs(touchDelta.y)
-      ? touchDelta.x * 0.35
       : 0;
 
   return (
@@ -614,7 +608,7 @@ export function Explore() {
               ? "translateY(-100%)"
               : animating === "prev"
                 ? "translateY(100%)"
-                : `translate(${dragX}px, ${dragY}px)`,
+                : `translateY(${dragY}px)`,
           transition: animating
             ? "transform 350ms cubic-bezier(0.32, 0.72, 0, 1)"
             : "none",
