@@ -308,18 +308,23 @@ dealPreview.get("/deal/:id", async (c) => {
       const discount = typeof deal.discountPercent === "number" && deal.discountPercent > 0 && deal.discountPercent < 100
         ? ` <span>${deal.discountPercent}% off</span>`
         : "";
-      const body = `<main class="mx-auto max-w-7xl px-4 py-5 pb-8 md:pb-10">
+      const photo = deal.imageUrl && imageUrl !== buildImageUrl(null);
+      // The app's own deal page classes, so little moves when React takes over. The photo box has
+      // a fixed size, so the text below it does not jump when the photo arrives.
+      const body = `<div class="app-layout"><div class="app-layout-content"><div class="page-shell"><main class="page-main" data-width="wide">
         <a href="/">Back to SaveKaro</a>
-        <article class="mt-4 rounded-2xl border bg-card p-5 md:p-7">
-          <h1 class="text-2xl font-bold md:text-3xl">${escapeHtml(displayTitle)}</h1>
-          <p>${deal.store ? `${escapeHtml(deal.store)} · ` : ""}<time datetime="${date}">${date}</time></p>
-          ${deal.imageUrl && imageUrl !== buildImageUrl(null) ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(displayTitle)}" class="max-h-[420px] object-contain">` : ""}
-          ${price ? `<p><strong>Listed deal price ${escapeHtml(price)}</strong>${showOriginal ? ` <del>${escapeHtml(original)}</del>` : ""}${discount}</p>` : "<p>Check store pricing</p>"}
-          ${details ? `<p>${escapeHtml(details)}</p>` : ""}
-          ${merchant ? `<a href="${escapeHtml(merchant)}" rel="nofollow sponsored noopener noreferrer">Visit Store</a>` : ""}
-          <p>Confirm current pricing, availability, and coupon terms with the retailer. <a href="/affiliate-disclosure">Affiliate disclosure</a></p>
+        <article class="deal-layout">
+          <div class="deal-media page-panel"${photo ? "" : ' data-empty=""'}>${photo ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(displayTitle)}" fetchpriority="high">` : ""}</div>
+          <section class="deal-summary page-panel p-5 md:p-6">
+            <p class="text-sm text-muted-foreground">${deal.store ? `${escapeHtml(deal.store)} · ` : ""}<time datetime="${date}">${date}</time></p>
+            <h1 class="mt-4 text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.025em] text-pretty [overflow-wrap:anywhere] md:text-2xl md:leading-[1.25]">${escapeHtml(displayTitle)}</h1>
+            ${price ? `<p class="mt-4"><strong>Listed deal price ${escapeHtml(price)}</strong>${showOriginal ? ` <del>${escapeHtml(original)}</del>` : ""}${discount}</p>` : '<p class="mt-4">Check store pricing</p>'}
+            ${merchant ? `<a href="${escapeHtml(merchant)}" rel="nofollow sponsored noopener noreferrer" class="deal-action mt-5 w-full">Visit Store</a>` : ""}
+            <p class="mt-3 text-xs text-muted-foreground">Confirm current pricing, availability, and coupon terms with the retailer. <a href="/affiliate-disclosure">Affiliate disclosure</a></p>
+          </section>
+          ${details ? `<section class="page-panel p-5 md:p-6"><p class="max-w-[68ch] text-[0.9375rem] leading-[1.65] text-foreground/80 [overflow-wrap:anywhere]">${escapeHtml(details)}</p></section>` : ""}
         </article>
-      </main>`;
+      </main></div></div></div>`;
       const seed: DealSeed = {
         id: row.id,
         deal: { ...toPublicDeal(row, indexing.indexable), userUpvote: null, userSaved: false },
