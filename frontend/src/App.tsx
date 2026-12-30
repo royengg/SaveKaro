@@ -1,5 +1,5 @@
 import { PageLoading } from "@/components/layout/page-kit";
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BrowserRouter,
   StaticRouter,
@@ -16,8 +16,9 @@ import FloatingCartButton from "@/components/cart/FloatingCartButton";
 import Footer from "@/components/layout/Footer";
 import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentBanner";
 import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
-import { shouldRetryApiQuery } from "@/lib/api";
-import { loadDealDetailRoute } from "@/lib/routePreload";
+import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/api";
+import { getLoadedDealDetail, isTakingOverDocument, loadDealDetailRoute } from "@/lib/routePreload";
+import { dropPrivateDealState } from "@/hooks/_dealCacheUtils";
 import { ResetRouteMetadata } from "@/hooks/usePageMeta";
 import "@/components/layout/desktop-rail.css";
 
@@ -29,7 +30,7 @@ const Toaster = lazy(() =>
   import("@/components/ui/sonner").then((m) => ({ default: m.Toaster })),
 );
 const Categories = lazy(() => import("@/pages/Categories"));
-const DealDetail = lazy(loadDealDetailRoute);
+const LazyDealDetail = lazy(loadDealDetailRoute);
 const SubmitDeal = lazy(() => import("@/pages/SubmitDeal"));
 const Notifications = lazy(() => import("@/pages/Notifications"));
 const SavedDeals = lazy(() => import("@/pages/SavedDeals"));
@@ -73,11 +74,20 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 1000 * 60 * 5, // 5 minutes
       retry: shouldRetryApiQuery,
-      retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 4_000),
+      retryDelay: apiRetryDelay,
     },
   },
 });
 primePublicSeeds(queryClient);
+
+/**
+ * A page that is already loaded renders at once. lazy() would show its loading state first, which
+ * on a direct visit would replace the server's deal content with a spinner.
+ */
+function DealDetail() {
+  const [Page] = useState(() => getLoadedDealDetail() ?? LazyDealDetail);
+  return <Page />;
+}
 
 function AuthInitializer({ children }: { children: React.ReactNode }) {
   const bootstrapAuth = useAuthStore((state) => state.bootstrapAuth);
@@ -100,9 +110,9 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
         "userStats",
         "preferences",
         "alerts",
-        "deal",
         "deals",
       ].forEach((key) => activeQueryClient.removeQueries({ queryKey: [key] }));
+      void dropPrivateDealState(activeQueryClient);
     };
     window.addEventListener("savekaro:auth-cleared", clearPrivateCache);
     return () => window.removeEventListener("savekaro:auth-cleared", clearPrivateCache);
@@ -116,8 +126,8 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
     if (previousIdentity.current === authIdentity) return;
 
     previousIdentity.current = authIdentity;
-    activeQueryClient.removeQueries({ queryKey: ["deal"] });
     activeQueryClient.removeQueries({ queryKey: ["deals"] });
+    void dropPrivateDealState(activeQueryClient);
   }, [activeQueryClient, authIdentity]);
 
   return <>{children}</>;
@@ -137,6 +147,15 @@ function ScrollToTopOnRouteChange() {
   return null;
 }
 
+/** Loads beside the page. If its script never arrives, the page stays. */
+function OptionalChunk({ children }: { children: ReactNode }) {
+  return (
+    <ErrorBoundary fallback={<></>}>
+      <Suspense fallback={null}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+}
+
 /** Global layout: IconRail on desktop, BottomNav on mobile */
 function AppLayout({ prerendering }: { prerendering: boolean }) {
   const location = useLocation();
@@ -154,9 +173,13 @@ function AppLayout({ prerendering }: { prerendering: boolean }) {
     "/admin",
   ].some((path) => location.pathname.startsWith(path));
   const needsFixedSafeStage = isExplore || location.pathname === "/";
+  // Entrance animations start transparent. The page that replaces the server's HTML skips its
+  // entrance, so the deal does not blink out. "default" is the key of the first history entry.
+  const continuesDocument = location.key === "default" && isTakingOverDocument();
   const routeStage = (
     <div
       key={location.pathname}
+      style={continuesDocument ? { animation: "none" } : undefined}
       className={`${needsFixedSafeStage ? "route-stage-fixed-safe" : "route-stage"}${isPrivateAnalyticsRoute ? " ph-no-capture" : ""}`}
     >
       <Outlet />
@@ -170,9 +193,9 @@ function AppLayout({ prerendering }: { prerendering: boolean }) {
   return (
     <div className="app-layout">
       {!prerendering && (
-        <Suspense fallback={null}>
+        <OptionalChunk>
           <IconRail />
-        </Suspense>
+        </OptionalChunk>
       )}
       <div className="app-layout-content pb-20 md:pb-0">
         {routeStage}
@@ -181,9 +204,9 @@ function AppLayout({ prerendering }: { prerendering: boolean }) {
       {!prerendering && (
         <>
           {!isShoppingGuide && <FloatingCartButton />}
-          <Suspense fallback={null}>
+          <OptionalChunk>
             <BottomNav />
-          </Suspense>
+          </OptionalChunk>
         </>
       )}
     </div>
@@ -333,9 +356,9 @@ function App({ prerenderPath }: { prerenderPath?: string } = {}) {
           </AuthInitializer>
         </AppRouter>
         {!prerendering && (
-          <Suspense fallback={null}>
+          <OptionalChunk>
             <Toaster position="bottom-right" richColors />
-          </Suspense>
+          </OptionalChunk>
         )}
       </QueryClientProvider>
     </ErrorBoundary>

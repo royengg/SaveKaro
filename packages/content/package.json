@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./myntra-deals": "./src/myntra-deals.ts",
     "./deal-seo": "./src/deal-seo.ts",
+    "./deal-seed": "./src/deal-seed.ts",
     "./home-feed": "./src/home-feed.ts",
     "./categories": "./src/categories.ts"
   }

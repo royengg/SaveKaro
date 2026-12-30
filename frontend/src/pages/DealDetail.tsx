@@ -10,6 +10,7 @@ import {
   SearchX,
   Store,
   Tag,
+  TriangleAlert,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -28,7 +29,8 @@ import { PageShell } from "@/components/layout/PageShell";
 import { EmptyState } from "@/components/layout/page-kit";
 import AffiliateDisclosureNote from "@/components/legal/AffiliateDisclosureNote";
 import CommentsSection from "@/components/deals/CommentsSection";
-import { usePageMeta } from "@/hooks/usePageMeta";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { clearProvisionalNoindex, usePageMeta } from "@/hooks/usePageMeta";
 import { dealMetaDescription, dealPageTitle } from "@savekaro/content/deal-seo";
 import { DealActionButtons } from "@/components/deals/DealActionButtons";
 import { MobilePurchaseCta } from "@/components/deals/MobilePurchaseCta";
@@ -58,7 +60,7 @@ import { formatTimeAgo } from "@/lib/time";
 
 export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
-  const { data: deal, isLoading, error } = useDeal(id || "");
+  const { deal, state, failed, isPaused, isFetching, refetch } = useDeal(id || "");
   const { imageUrl, onImageError } = useDealImage(deal);
   // Shared with the server-rendered document so both agree on metadata. Indexing needs merchant
   // checks and price history, so the API sends the server's decision instead.
@@ -71,9 +73,14 @@ export default function DealDetail() {
     canonicalPath: id ? `/deal/${encodeURIComponent(id)}` : "/deal",
     type: "article",
     image: deal?.imageUrl,
-    enabled: !isLoading,
-    indexable: seoDeal?.searchIndexable === true,
+    enabled: state === "ready" || state === "missing",
+    // A deal from a list does not carry the server's decision.
+    indexable: seoDeal ? seoDeal.searchIndexable ?? null : false,
   });
+  const undecided = state === "unavailable" || (failed && seoDeal?.searchIndexable === undefined);
+  useEffect(() => {
+    if (undecided && state !== "missing") clearProvisionalNoindex();
+  }, [state, undecided]);
   const { ref: secondaryContentRef, inView: shouldLoadSecondaryContent } =
     useInView({
       rootMargin: "500px 0px",
@@ -172,7 +179,7 @@ export default function DealDetail() {
     toast.success("Link copied to clipboard!");
   };
 
-  if (isLoading) {
+  if (state === "loading") {
     return (
       <PageShell width="wide">
         <div className="deal-layout" role="status" aria-label="Loading deal">
@@ -190,7 +197,29 @@ export default function DealDetail() {
     );
   }
 
-  if (error || !deal) {
+  if (state === "unavailable") {
+    return (
+      <PageShell>
+        <EmptyState
+          as="h1"
+          role="alert"
+          icon={TriangleAlert}
+          accent="today"
+          title="This deal didn’t load"
+          body={isPaused
+            ? "You seem to be offline. The deal will load when you reconnect."
+            : "SaveKaro couldn’t load this deal just now. Try again in a moment."}
+          action={
+            <button type="button" className="deal-action" disabled={isFetching} onClick={() => void refetch()}>
+              Try again
+            </button>
+          }
+        />
+      </PageShell>
+    );
+  }
+
+  if (state === "missing" || !deal) {
     return (
       <PageShell>
         <EmptyState
@@ -325,9 +354,11 @@ export default function DealDetail() {
             {!shouldLoadSecondaryContent || isPriceHistoryLoading ? (
               <Skeleton className="h-64 w-full rounded-xl" />
             ) : priceHistory.length > 0 ? (
-              <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
-                <PriceHistoryChart data={priceHistory} currency={deal.currency} />
-              </Suspense>
+              <ErrorBoundary fallback={<p className="text-sm text-muted-foreground">The price chart didn’t load.</p>}>
+                <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+                  <PriceHistoryChart data={priceHistory} currency={deal.currency} />
+                </Suspense>
+              </ErrorBoundary>
             ) : (
               <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
                 <LineChart className="h-4 w-4" aria-hidden="true" />

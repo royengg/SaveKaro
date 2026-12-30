@@ -36,24 +36,72 @@ interface ApiOptions {
 export class ApiError extends Error {
   readonly status: number;
   readonly payload: unknown;
+  /** How long the server asked clients to wait, from Retry-After. */
+  readonly retryAfterMs: number | null;
 
-  constructor(message: string, status: number, payload?: unknown) {
+  constructor(message: string, status: number, payload?: unknown, retryAfterMs: number | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
+function readRetryAfter(response: Response): number | null {
+  const seconds = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+  return seconds > 0 ? seconds * 1000 : null;
+}
+
+/** The server said this does not exist. Every other failure says nothing about that. */
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 410);
+}
+
+// A longer requested wait is left to the visitor instead of a silent retry.
+const MAX_RETRY_AFTER_MS = 10_000;
+
 export function shouldRetryApiQuery(failureCount: number, error: unknown) {
   if (error instanceof DOMException && error.name === "AbortError") return false;
+  // Each timeout already took a while, so one more attempt is enough.
+  if (error instanceof DOMException && error.name === "TimeoutError") return failureCount < 1;
   if (error instanceof ApiError) {
+    if (error.retryAfterMs !== null && error.retryAfterMs > MAX_RETRY_AFTER_MS) return false;
     if (error.status === 408 || error.status === 429) return failureCount < 2;
     if (error.status >= 500) return failureCount < 2;
     return false;
   }
   return failureCount < 2;
 }
+
+export function apiRetryDelay(attempt: number, error: unknown) {
+  const backoff = Math.min(500 * 2 ** attempt, 4_000);
+  return error instanceof ApiError ? Math.max(backoff, error.retryAfterMs ?? 0) : backoff;
+}
+
+/** Runs a request that also ends, with a TimeoutError, when the server never answers. */
+async function withTimeout<T>(
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("The request timed out", "TimeoutError")),
+    timeoutMs,
+  );
+  try {
+    return await run(controller.signal);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
+const DEAL_TIMEOUT_MS = 10_000;
 
 export interface AuthSessionData<TUser = unknown> {
   accessToken: string;
@@ -236,6 +284,7 @@ class ApiClient {
         errorPayload.error || `Request failed with status ${response.status}`,
         response.status,
         errorPayload,
+        readRetryAfter(response),
       );
     }
 
@@ -326,11 +375,12 @@ class ApiClient {
   }
 
   async getDeal(id: string, signal?: AbortSignal) {
-    return this.request(`/api/deals/${id}`, {
-      signal,
-      analytics: false,
-      credentials: "omit",
-    });
+    return withTimeout(DEAL_TIMEOUT_MS, signal, (requestSignal) =>
+      this.request(`/api/deals/${encodeURIComponent(id)}`, {
+        signal: requestSignal,
+        analytics: false,
+        credentials: "omit",
+      }));
   }
 
   async getDealPriceHistory(id: string, page = 1, limit = 30, signal?: AbortSignal) {

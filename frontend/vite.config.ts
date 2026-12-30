@@ -20,6 +20,8 @@ export default defineConfig({
     },
   },
   build: {
+    // Read, then removed, by scripts/prerender.mjs.
+    manifest: true,
     rollupOptions: {
       output: {
         manualChunks(id) {

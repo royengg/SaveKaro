@@ -150,10 +150,12 @@ mock.module("./categories", () => ({
 const { default: dealPreview } = await import("./deal-preview");
 const { buildDealIndexSnapshot, forgetDealIndexSnapshot } = await import("../services/deal-indexing");
 const { default: publicPages } = await import("./public-pages");
+const { loadPublicDeal } = await import("../services/public-deal");
 
 const appDocument = { headers: { "X-SaveKaro-Document": "app" } };
 const dealLinks = (html: string) => new Set([...html.matchAll(/href="(\/deal\/[^"]+)"/g)].map((match) => match[1]));
 const robots = (html: string) => html.match(/<meta name="robots" content="([^"]+)"/)?.[1] ?? null;
+const seedOf = (html: string) => JSON.parse(html.match(/<script type="application\/json" id="deal-data">(.*?)<\/script>/s)?.[1] ?? "null");
 const canonicals = (html: string) => [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map((match) => match[1]);
 
 const DAY = 24 * HOUR;
@@ -305,6 +307,8 @@ describe("deal documents", () => {
       expect(canonicals(html), id).toEqual([`https://savekaro.online/deal/${id}`]);
       expect(html.includes("application/ld+json"), id).toBe(expected.indexed);
       expect(html, id).toContain("<h1");
+      // The app reads its decision from this data, so it cannot contradict the document.
+      expect(seedOf(html).deal.searchIndexable, id).toBe(expected.indexed);
     }
   });
 
@@ -333,6 +337,36 @@ describe("deal documents", () => {
     const removed = await dealPreview.request("/deal/fake", appDocument);
     expect(removed.status).toBe(410);
     expect(robots(await removed.text())).toContain("noindex");
+  });
+
+  test("the embedded deal is exactly what the API returns to a signed-out visitor", async () => {
+    for (const id of ["good", "verified_90", "thin", "expired"]) {
+      const seed = seedOf(await (await dealPreview.request(`/deal/${id}`, appDocument)).text());
+      const publicDeal = JSON.parse(JSON.stringify(await loadPublicDeal(id)));
+      expect(seed.id).toBe(id);
+      expect(seed.deal).toEqual({ ...publicDeal, userUpvote: null, userSaved: false });
+      expect(seed.deal).not.toHaveProperty("merchantImage");
+      expect(Math.abs(Date.now() - seed.loadedAt)).toBeLessThan(5_000);
+    }
+  });
+
+  test("stored text cannot leave the embedded data", async () => {
+    const description = '</script><script>alert(1)</script><!-- <script> \u2028 & "quoted"';
+    dealRows[0].description = description;
+    const html = await (await dealPreview.request("/deal/good", appDocument)).text();
+    expect(html).not.toContain("<script>alert");
+    expect(html).not.toContain("<!-- <script>");
+    expect(seedOf(html).deal.description).toBe(description);
+  });
+
+  test("missing and removed deals embed nothing, and a missing template is a temporary 503", async () => {
+    for (const id of ["nope", "fake"]) {
+      expect(await (await dealPreview.request(`/deal/${id}`, appDocument)).text(), id).not.toContain("deal-data");
+    }
+    templates = {};
+    for (const id of ["good", "nope", "fake"]) {
+      expect((await dealPreview.request(`/deal/${id}`, appDocument)).status, id).toBe(503);
+    }
   });
 
   test("a database failure is a temporary 503", async () => {

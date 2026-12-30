@@ -36,7 +36,7 @@ import { setNoStoreHeaders, setPublicCacheHeaders } from "../lib/http-cache";
 import { getCanonicalStoreKey } from "../lib/store-key";
 import logger from "../lib/logger";
 import { loadHomeBootstrap } from "../services/home-bootstrap";
-import { decideDealIndexing, merchantCheckSelect } from "../services/deal-indexing";
+import { loadPublicDeal } from "../services/public-deal";
 import {
   captureServerEvent,
   getDealAnalyticsProperties,
@@ -381,65 +381,7 @@ deals.get("/:id", async (c) => {
   const publicDeal = await cacheGetOrSet<Record<string, unknown> | null>(
     cacheKey,
     DEAL_DETAIL_CACHE_TTL_SECONDS,
-    async () => {
-      const deal = await prisma.deal.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          title: true,
-          cleanTitle: true,
-          brand: true,
-          titleProcessedAt: true,
-          description: true,
-          originalPrice: true,
-          dealPrice: true,
-          discountPercent: true,
-          productUrl: true,
-          imageUrl: true,
-          merchantImage: { select: merchantCheckSelect },
-          store: true,
-          source: true,
-          region: true,
-          currency: true,
-          redditPostId: true,
-          redditScore: true,
-          clickCount: true,
-          upvoteCount: true,
-          downvoteCount: true,
-          status: true,
-          isActive: true,
-          expiresAt: true,
-          createdAt: true,
-          updatedAt: true,
-          commentCount: true,
-          submittedById: true,
-          category: {
-            select: { id: true, name: true, slug: true, icon: true, color: true },
-          },
-          submittedBy: {
-            select: { id: true, name: true, avatarUrl: true },
-          },
-        },
-      });
-
-      if (!deal) return null;
-      // The same decision as the deal's server document, so the app never contradicts it.
-      const indexing = await decideDealIndexing(deal);
-
-      return {
-        ...toClientDeal(deal),
-        searchIndexable: indexing.indexable,
-        _count: {
-          comments: deal.commentCount,
-          upvotes: deal.upvoteCount,
-        },
-        affiliateUrl: injectAffiliateTag(
-          deal.productUrl,
-          deal.store,
-          deal.region,
-        ),
-      };
-    },
+    () => loadPublicDeal(id),
   );
 
   if (!publicDeal) {

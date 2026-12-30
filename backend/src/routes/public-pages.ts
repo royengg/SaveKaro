@@ -17,6 +17,7 @@ import { homeDealQuerySchema } from "../schemas";
 import { CACHE_TTL } from "../config/constants";
 import { setPublicCacheHeaders } from "../lib/http-cache";
 import logger from "../lib/logger";
+import { embedJson } from "../lib/embed-json";
 import { readWebTemplate } from "../lib/web-document";
 import { loadHomeBootstrap } from "../services/home-bootstrap";
 import { loadCategoryList } from "./categories";
@@ -27,10 +28,6 @@ const publicPages = new Hono();
 const documentCacheSeconds = 60;
 const homeSlot = `<div id="${HOME_INITIAL_DEALS_SLOT}">${renderHomeFeedSkeleton()}</div>`;
 const categoriesSlot = `<div id="${CATEGORIES_SLOT}" class="${CATEGORY_GRID_CLASS}">${renderCategorySkeleton()}</div>`;
-
-function embedJson(id: string, value: unknown) {
-  return `<script type="application/json" id="${id}">${JSON.stringify(value).replaceAll("<", "\\u003c")}</script>`;
-}
 
 function fillTemplate(template: string, slot: string, filled: string, seed: string) {
   if (!template.includes(slot) || !template.includes("</body>")) {

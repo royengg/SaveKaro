@@ -1,9 +1,10 @@
 import { getMerchantImageOverride } from "../services/merchant-images/presentation";
-import { decideDealIndexing, getSitemapSnapshot, merchantCheckSelect } from "../services/deal-indexing";
+import { decideDealIndexing, getSitemapSnapshot } from "../services/deal-indexing";
+import { findPublicDealRow, toPublicDeal, type PublicDealRow } from "../services/public-deal";
 import { Hono, type Context } from "hono";
-import prisma from "../lib/prisma";
 import { preferModernImageUrl } from "../lib/image";
 import { stripHtml } from "../lib/sanitize";
+import { embedJson } from "../lib/embed-json";
 import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
@@ -13,6 +14,7 @@ import {
   dealPageTitle,
   formatDealPrice,
 } from "@savekaro/content/deal-seo";
+import { DEAL_DATA, type DealSeed } from "@savekaro/content/deal-seed";
 
 const dealPreview = new Hono();
 
@@ -202,44 +204,17 @@ function renderPreviewHtml(params: DealHead) {
 </html>`;
 }
 
-async function renderAppDocument(head: DealHead, body: string) {
-  const template = await readWebTemplate();
+async function renderAppDocument(pendingTemplate: Promise<string>, head: DealHead, body: string, seed = "") {
+  const template = await pendingTemplate;
   if (!template.includes(HEAD_MARKER) || !template.includes(ROOT_MARKER)) {
     throw new Error("Frontend document template is missing its insertion points");
   }
   return template.replace(HEAD_MARKER, () => renderHead(head))
-    .replace(ROOT_MARKER, () => `<div id="root">${body}</div>`);
-}
-
-const dealDocumentSelect = {
-  id: true,
-  title: true,
-  cleanTitle: true,
-  description: true,
-  store: true,
-  discountPercent: true,
-  dealPrice: true,
-  originalPrice: true,
-  currency: true,
-  imageUrl: true,
-  merchantImage: { select: merchantCheckSelect },
-  productUrl: true,
-  region: true,
-  status: true,
-  isActive: true,
-  expiresAt: true,
-  createdAt: true,
-  titleProcessedAt: true,
-} as const;
-
-type DealDocumentRow = Awaited<ReturnType<typeof findDealDocument>>;
-
-function findDealDocument(id: string) {
-  return prisma.deal.findUnique({ where: { id }, select: dealDocumentSelect });
+    .replace(ROOT_MARKER, () => `<div id="root">${body}</div>${seed}`);
 }
 
 /** Stored fields with the verified merchant photo and listing name applied, as the API shows them. */
-function presentDeal(row: NonNullable<DealDocumentRow>) {
+function presentDeal(row: PublicDealRow) {
   const deal = { ...row, ...getMerchantImageOverride(row, row.merchantImage) };
   return {
     ...deal,
@@ -271,7 +246,7 @@ dealPreview.get("/sitemap-deals.xml", async (c) => {
   }
 });
 
-async function respondMissing(c: Context, id: string, appDocument: boolean, status: 404 | 410) {
+async function respondMissing(c: Context, template: Promise<string> | null, status: 404 | 410) {
   const removed = status === 410;
   const message = removed
     ? "This deal was removed from SaveKaro."
@@ -284,8 +259,8 @@ async function respondMissing(c: Context, id: string, appDocument: boolean, stat
   };
   c.header("Cache-Control", removed ? "public, max-age=300" : "no-store");
   return c.html(
-    appDocument
-      ? await renderAppDocument(head, `<main class="mx-auto max-w-4xl px-4 py-5"><h1>${removed ? "Deal removed" : "Deal not found"}</h1><p>${message}</p><a href="/">Back to SaveKaro</a></main>`)
+    template
+      ? await renderAppDocument(template, head, `<main class="mx-auto max-w-4xl px-4 py-5"><h1>${removed ? "Deal removed" : "Deal not found"}</h1><p>${message}</p><a href="/">Back to SaveKaro</a></main>`)
       : renderPreviewHtml(head),
     status,
   );
@@ -294,11 +269,15 @@ async function respondMissing(c: Context, id: string, appDocument: boolean, stat
 dealPreview.get("/deal/:id", async (c) => {
   const id = c.req.param("id");
   const appDocument = c.req.header("X-SaveKaro-Document") === "app";
+  // Read the template while the database works; its failure is handled where it is awaited.
+  const template = appDocument ? readWebTemplate() : null;
+  template?.catch(() => {});
   try {
-    const row = await findDealDocument(id);
-    if (!row) return respondMissing(c, id, appDocument, 404);
+    const loadedAt = Date.now();
+    const row = await findPublicDealRow(id);
+    if (!row) return await respondMissing(c, template, 404);
     // Deals moderators marked as fake are gone for good; keep the record, answer 410.
-    if (row.status === "FAKE") return respondMissing(c, id, appDocument, 410);
+    if (row.status === "FAKE") return await respondMissing(c, template, 410);
 
     const deal = presentDeal(row);
     const canonicalUrl = `${FRONTEND_URL}/deal/${encodeURIComponent(deal.id)}`;
@@ -318,7 +297,7 @@ dealPreview.get("/deal/:id", async (c) => {
     };
     c.header("X-SaveKaro-Index", indexing.reason);
 
-    if (appDocument) {
+    if (template) {
       const currency = deal.currency || "INR";
       const price = formatDealPrice(deal.dealPrice, currency);
       const original = formatDealPrice(deal.originalPrice, currency);
@@ -329,19 +308,29 @@ dealPreview.get("/deal/:id", async (c) => {
       const discount = typeof deal.discountPercent === "number" && deal.discountPercent > 0 && deal.discountPercent < 100
         ? ` <span>${deal.discountPercent}% off</span>`
         : "";
-      const body = `<main class="mx-auto max-w-7xl px-4 py-5 pb-8 md:pb-10">
+      const photo = deal.imageUrl && imageUrl !== buildImageUrl(null);
+      // The app's own deal page classes, so little moves when React takes over. The photo box has
+      // a fixed size, so the text below it does not jump when the photo arrives.
+      const body = `<div class="app-layout"><div class="app-layout-content"><div class="page-shell"><main class="page-main" data-width="wide">
         <a href="/">Back to SaveKaro</a>
-        <article class="mt-4 rounded-2xl border bg-card p-5 md:p-7">
-          <h1 class="text-2xl font-bold md:text-3xl">${escapeHtml(displayTitle)}</h1>
-          <p>${deal.store ? `${escapeHtml(deal.store)} · ` : ""}<time datetime="${date}">${date}</time></p>
-          ${deal.imageUrl && imageUrl !== buildImageUrl(null) ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(displayTitle)}" class="max-h-[420px] object-contain">` : ""}
-          ${price ? `<p><strong>Listed deal price ${escapeHtml(price)}</strong>${showOriginal ? ` <del>${escapeHtml(original)}</del>` : ""}${discount}</p>` : "<p>Check store pricing</p>"}
-          ${details ? `<p>${escapeHtml(details)}</p>` : ""}
-          ${merchant ? `<a href="${escapeHtml(merchant)}" rel="nofollow sponsored noopener noreferrer">Visit Store</a>` : ""}
-          <p>Confirm current pricing, availability, and coupon terms with the retailer. <a href="/affiliate-disclosure">Affiliate disclosure</a></p>
+        <article class="deal-layout">
+          <div class="deal-media page-panel"${photo ? "" : ' data-empty=""'}>${photo ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(displayTitle)}" fetchpriority="high">` : ""}</div>
+          <section class="deal-summary page-panel p-5 md:p-6">
+            <p class="text-sm text-muted-foreground">${deal.store ? `${escapeHtml(deal.store)} · ` : ""}<time datetime="${date}">${date}</time></p>
+            <h1 class="mt-4 text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.025em] text-pretty [overflow-wrap:anywhere] md:text-2xl md:leading-[1.25]">${escapeHtml(displayTitle)}</h1>
+            ${price ? `<p class="mt-4"><strong>Listed deal price ${escapeHtml(price)}</strong>${showOriginal ? ` <del>${escapeHtml(original)}</del>` : ""}${discount}</p>` : '<p class="mt-4">Check store pricing</p>'}
+            ${merchant ? `<a href="${escapeHtml(merchant)}" rel="nofollow sponsored noopener noreferrer" class="deal-action mt-5 w-full">Visit Store</a>` : ""}
+            <p class="mt-3 text-xs text-muted-foreground">Confirm current pricing, availability, and coupon terms with the retailer. <a href="/affiliate-disclosure">Affiliate disclosure</a></p>
+          </section>
+          ${details ? `<section class="page-panel p-5 md:p-6"><p class="max-w-[68ch] text-[0.9375rem] leading-[1.65] text-foreground/80 [overflow-wrap:anywhere]">${escapeHtml(details)}</p></section>` : ""}
         </article>
-      </main>`;
-      const document = await renderAppDocument(head, body);
+      </main></div></div></div>`;
+      const seed: DealSeed = {
+        id: row.id,
+        deal: { ...toPublicDeal(row, indexing.indexable), userUpvote: null, userSaved: false },
+        loadedAt,
+      };
+      const document = await renderAppDocument(template, head, body, embedJson(DEAL_DATA, seed));
       c.header("Cache-Control", "public, max-age=60");
       return c.html(document);
     }
