@@ -62,6 +62,9 @@ export function buildDealsWhere(query: DealQueryInput) {
 
   if (status) {
     where.status = status;
+  } else if (!showInactive) {
+    // Their pages answer 410, so the feed must not link to them.
+    where.status = { not: "FAKE" };
   }
 
   if (category) {
@@ -212,6 +215,7 @@ export function buildStoreShowcaseWhere(
 ) {
   return {
     isActive: true,
+    status: { not: "FAKE" as const },
     storeKey,
     ...(region ? { region } : {}),
     AND: [getActiveDealCondition()],

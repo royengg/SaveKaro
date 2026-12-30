@@ -35,6 +35,9 @@ jobs:
       - run: bun run test:deal-page
         env:
           SAVEKARO_CHROME_BIN: google-chrome
+      - run: bun run test:deal-listings
+        env:
+          SAVEKARO_CHROME_BIN: google-chrome
       - run: bun run test:carousel
         env:
           SAVEKARO_CHROME_BIN: google-chrome

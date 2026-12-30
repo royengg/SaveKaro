@@ -141,7 +141,7 @@ describe("server-rendered public markup", () => {
 
   test("category tiles link to the category feed", () => {
     const html = renderCategoryTiles([{ id: "1", name: "Home & Kitchen", slug: "home-kitchen", dealCount: 3 }]);
-    expect(html).toContain('href="/?category=home-kitchen"');
+    expect(html).toContain('href="/category/home-kitchen"');
     expect(html).toContain("Home &amp; Kitchen");
     expect(html).toContain("3 deals");
   });

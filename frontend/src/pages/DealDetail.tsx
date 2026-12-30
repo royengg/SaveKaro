@@ -1,5 +1,5 @@
 import { useDealImage } from "@/hooks/useDealImage";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useInView } from "react-intersection-observer";
 import { useQuery } from "@tanstack/react-query";
@@ -56,7 +56,10 @@ interface UserBadge {
 import { getCurrencySymbol } from "@/lib/currency";
 import { formatTimeAgo } from "@/lib/time";
 
-
+/** A store or category label, linked when it has a page of deals. */
+function LabelChip({ to, children }: { to?: string | null; children: ReactNode }) {
+  return to ? <Link to={to} className="page-chip">{children}</Link> : <span className="page-chip">{children}</span>;
+}
 
 export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
@@ -268,8 +271,8 @@ export default function DealDetail() {
 
         <section className="deal-summary page-panel p-5 md:p-6">
           <div className="flex flex-wrap gap-1.5">
-            {deal.store ? <span className="page-chip"><Store />{deal.store}</span> : null}
-            <span className="page-chip"><Tag />{deal.category.name}</span>
+            {deal.store ? <LabelChip to={deal.storePath}><Store />{deal.store}</LabelChip> : null}
+            <LabelChip to={deal.categoryPath}><Tag />{deal.category.name}</LabelChip>
             <span className="page-chip"><Clock />{formatTimeAgo(deal.createdAt)}</span>
           </div>
 

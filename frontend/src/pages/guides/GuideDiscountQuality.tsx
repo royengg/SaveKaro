@@ -1,6 +1,7 @@
 import { GUIDE_LINKS, GUIDE_LOOKS } from "@/lib/guideLooks";
 import { GuideSections } from "@/components/guides/GuideSections";
 import ContentPageShell from "@/components/content/ContentPageShell";
+import { Link } from "react-router-dom";
 import GuideMotionSection from "@/components/guides/GuideMotionSection";
 import { SectionTitle } from "@/components/content/SectionTitle";
 
@@ -32,6 +33,7 @@ export default function GuideDiscountQuality() {
       </section>
 
       <GuideSections slug="how-to-tell-if-a-discount-is-actually-good" />
+      <Link className="buyer-text-link" to="/deals">Browse the latest deals in India</Link>
     </ContentPageShell>
   );
 }

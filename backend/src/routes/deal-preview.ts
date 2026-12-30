@@ -1,10 +1,12 @@
 import { getMerchantImageOverride } from "../services/merchant-images/presentation";
-import { decideDealIndexing, getSitemapSnapshot } from "../services/deal-indexing";
+import { DEAL_SITEMAP_LIMIT, decideDealIndexing, getSitemapSnapshot } from "../services/deal-indexing";
+import { dealListingLinks, listIndexableListings } from "../services/deal-listings";
 import { findPublicDealRow, toPublicDeal, type PublicDealRow } from "../services/public-deal";
 import { Hono, type Context } from "hono";
 import { preferModernImageUrl } from "../lib/image";
 import { stripHtml } from "../lib/sanitize";
 import { embedJson } from "../lib/embed-json";
+import { FRONTEND_URL, HEAD_MARKER, escapeHtml, renderHead, type DocumentHead } from "../lib/document-head";
 import { readWebTemplate } from "../lib/web-document";
 import logger from "../lib/logger";
 import { injectAffiliateTag } from "../services/affiliate-service";
@@ -18,20 +20,7 @@ import { DEAL_DATA, type DealSeed } from "@savekaro/content/deal-seed";
 
 const dealPreview = new Hono();
 
-const FRONTEND_URL = (
-  process.env.FRONTEND_URL || "https://savekaro.online"
-).replace(/\/$/, "");
-const HEAD_MARKER = "<!-- savekaro:metadata -->";
 const ROOT_MARKER = '<div id="root"></div>';
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 function buildImageUrl(imageUrl: string | null): string {
   const preferredImageUrl = preferModernImageUrl(imageUrl);
@@ -50,57 +39,7 @@ function safeUrl(value: string | null, base?: string): string | null {
   }
 }
 
-interface DealHead {
-  title: string;
-  description: string;
-  canonicalUrl?: string;
-  imageUrl: string;
-  noindex?: boolean;
-  publishedAt?: string;
-  modifiedAt?: string;
-}
-
-function renderHead(params: DealHead) {
-  const title = escapeHtml(params.title);
-  const pageTitle = title.includes("SaveKaro") ? title : `${title} | SaveKaro`;
-  const description = escapeHtml(params.description);
-  const canonicalUrl = params.canonicalUrl ? escapeHtml(params.canonicalUrl) : null;
-  const imageUrl = escapeHtml(params.imageUrl);
-  // A deal page describes a third-party offer, so it is marked up as a web page published by
-  // SaveKaro rather than as a Product or Offer that SaveKaro sells.
-  const schema = params.publishedAt && params.canonicalUrl && !params.noindex ? JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    "@id": params.canonicalUrl,
-    name: params.title,
-    description: params.description,
-    url: params.canonicalUrl,
-    datePublished: params.publishedAt,
-    ...(params.modifiedAt ? { dateModified: params.modifiedAt } : {}),
-    primaryImageOfPage: { "@type": "ImageObject", url: params.imageUrl },
-    isPartOf: { "@type": "WebSite", "@id": `${FRONTEND_URL}/#website`, name: "SaveKaro" },
-    publisher: { "@id": `${FRONTEND_URL}/#organization` },
-  }).replaceAll("<", "\\u003c") : null;
-
-  return `<title>${pageTitle}</title>
-    <meta name="description" content="${description}" />
-    ${params.noindex ? '<meta name="robots" content="noindex, follow" />' : ""}
-    ${canonicalUrl ? `<link rel="canonical" href="${canonicalUrl}" />` : ""}
-    <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="SaveKaro" />
-    <meta property="og:title" content="${pageTitle}" />
-    <meta property="og:description" content="${description}" />
-    ${canonicalUrl ? `<meta property="og:url" content="${canonicalUrl}" />` : ""}
-    <meta property="og:image" content="${imageUrl}" />
-    <meta property="og:image:alt" content="${title}" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="${pageTitle}" />
-    <meta name="twitter:description" content="${description}" />
-    <meta name="twitter:image" content="${imageUrl}" />
-    ${schema ? `<script type="application/ld+json" data-page-schema="${canonicalUrl}">${schema}</script>` : ""}`;
-}
-
-function renderPreviewHtml(params: DealHead) {
+function renderPreviewHtml(params: DocumentHead) {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -204,13 +143,18 @@ function renderPreviewHtml(params: DealHead) {
 </html>`;
 }
 
-async function renderAppDocument(pendingTemplate: Promise<string>, head: DealHead, body: string, seed = "") {
+async function renderAppDocument(pendingTemplate: Promise<string>, head: DocumentHead, body: string, seed = "") {
   const template = await pendingTemplate;
   if (!template.includes(HEAD_MARKER) || !template.includes(ROOT_MARKER)) {
     throw new Error("Frontend document template is missing its insertion points");
   }
   return template.replace(HEAD_MARKER, () => renderHead(head))
     .replace(ROOT_MARKER, () => `<div id="root">${body}</div>${seed}`);
+}
+
+/** A store or category name, linked when it has a page. */
+function labelLink(name: string, path: string | null) {
+  return path ? `<a href="${escapeHtml(path)}">${escapeHtml(name)}</a>` : escapeHtml(name);
 }
 
 /** Stored fields with the verified merchant photo and listing name applied, as the API shows them. */
@@ -228,11 +172,16 @@ dealPreview.get("/sitemap-deals.xml", async (c) => {
     // The same snapshot decides which deal pages are duplicates, so a listed page is never noindex.
     const snapshot = await getSitemapSnapshot();
     if (!snapshot) throw new Error("The deal search index is unavailable");
+    // The deal listings follow the deals, whose pages are the ones that must fit.
+    const pages = [
+      ...snapshot.entries.map((entry) => ({ path: `/deal/${encodeURIComponent(entry.id)}`, lastmod: entry.lastmod })),
+      ...await listIndexableListings(snapshot),
+    ].slice(0, DEAL_SITEMAP_LIMIT);
     const sitemap = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      ...snapshot.entries.map((entry) =>
-        `  <url><loc>${escapeHtml(FRONTEND_URL)}/deal/${encodeURIComponent(entry.id)}</loc><lastmod>${entry.lastmod}</lastmod></url>`),
+      ...pages.map(({ path, lastmod }) =>
+        `  <url><loc>${escapeHtml(FRONTEND_URL)}${path}</loc><lastmod>${lastmod}</lastmod></url>`),
       "</urlset>",
       "",
     ].join("\n");
@@ -311,12 +260,18 @@ dealPreview.get("/deal/:id", async (c) => {
       const photo = deal.imageUrl && imageUrl !== buildImageUrl(null);
       // The app's own deal page classes, so little moves when React takes over. The photo box has
       // a fixed size, so the text below it does not jump when the photo arrives.
+      const links = await dealListingLinks(row);
+      const labels = [
+        deal.store ? labelLink(deal.store, links.storePath) : "",
+        labelLink(row.category.name, links.categoryPath),
+        `<time datetime="${date}">${date}</time>`,
+      ].filter(Boolean).join(" · ");
       const body = `<div class="app-layout"><div class="app-layout-content"><div class="page-shell"><main class="page-main" data-width="wide">
         <a href="/">Back to SaveKaro</a>
         <article class="deal-layout">
           <div class="deal-media page-panel"${photo ? "" : ' data-empty=""'}>${photo ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(displayTitle)}" fetchpriority="high">` : ""}</div>
           <section class="deal-summary page-panel p-5 md:p-6">
-            <p class="text-sm text-muted-foreground">${deal.store ? `${escapeHtml(deal.store)} · ` : ""}<time datetime="${date}">${date}</time></p>
+            <p class="text-sm text-muted-foreground">${labels}</p>
             <h1 class="mt-4 text-[1.375rem] font-semibold leading-[1.25] tracking-[-0.025em] text-pretty [overflow-wrap:anywhere] md:text-2xl md:leading-[1.25]">${escapeHtml(displayTitle)}</h1>
             ${price ? `<p class="mt-4"><strong>Listed deal price ${escapeHtml(price)}</strong>${showOriginal ? ` <del>${escapeHtml(original)}</del>` : ""}${discount}</p>` : '<p class="mt-4">Check store pricing</p>'}
             ${merchant ? `<a href="${escapeHtml(merchant)}" rel="nofollow sponsored noopener noreferrer" class="deal-action mt-5 w-full">Visit Store</a>` : ""}
@@ -327,7 +282,7 @@ dealPreview.get("/deal/:id", async (c) => {
       </main></div></div></div>`;
       const seed: DealSeed = {
         id: row.id,
-        deal: { ...toPublicDeal(row, indexing.indexable), userUpvote: null, userSaved: false },
+        deal: { ...toPublicDeal(row, indexing.indexable, links), userUpvote: null, userSaved: false },
         loadedAt,
       };
       const document = await renderAppDocument(template, head, body, embedJson(DEAL_DATA, seed));

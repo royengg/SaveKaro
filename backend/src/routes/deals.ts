@@ -41,19 +41,11 @@ import {
   captureServerEvent,
   getDealAnalyticsProperties,
 } from "../lib/posthog";
-import {
-  buildDealCacheKey,
-  buildDealsWhere,
-  buildDealsOrderBy,
-  getDealListSelect,
-  toClientDeal,
-  createDealsListResponse,
-} from "../services/deal-query";
+import { loadDealList, queryDealList } from "../services/deal-list";
 
 const deals = new Hono();
 const DEAL_DETAIL_CACHE_TTL_SECONDS = 60;
 const PRICE_HISTORY_CACHE_TTL_SECONDS = 120;
-const DEAL_SEARCH_CACHE_TTL_SECONDS = 30;
 const USE_QUEUE = process.env.USE_QUEUE === "true";
 const SERIALIZABLE_TRANSACTION_RETRIES = 3;
 
@@ -236,7 +228,7 @@ async function applyVote(
 
 deals.get("/", validate(dealQuerySchema, "query"), async (c) => {
   const query = getValidated<DealQueryInput>(c);
-  const { page, limit, search, sortBy, source, showInactive } = query;
+  const { search, showInactive } = query;
   const isAdministrativeQuery = Boolean(showInactive || query.status);
 
   if (isAdministrativeQuery) {
@@ -249,7 +241,6 @@ deals.get("/", validate(dealQuerySchema, "query"), async (c) => {
     }
   }
 
-  const cacheKey = buildDealCacheKey(query);
   if (search || isAdministrativeQuery) {
     setNoStoreHeaders(c);
   } else {
@@ -261,27 +252,9 @@ deals.get("/", validate(dealQuerySchema, "query"), async (c) => {
     });
   }
 
-  const skip = (page - 1) * limit;
-  const where = buildDealsWhere(query);
-  const orderBy = buildDealsOrderBy(sortBy);
-  const includeSubmittedBy = showInactive || source === "USER_SUBMITTED";
-  const loadDeals = async () => {
-    const listRows = await prisma.deal.findMany({
-      where,
-      orderBy,
-      skip,
-      take: limit + 1,
-      select: getDealListSelect(includeSubmittedBy),
-    });
-    return createDealsListResponse(listRows, page, limit);
-  };
   const response = isAdministrativeQuery
-    ? await loadDeals()
-    : await cacheGetOrSet(
-        cacheKey,
-        search ? DEAL_SEARCH_CACHE_TTL_SECONDS : CACHE_TTL.DEALS_LIST,
-        loadDeals,
-      );
+    ? await queryDealList(query)
+    : await loadDealList(query);
 
   return c.json(response);
 });

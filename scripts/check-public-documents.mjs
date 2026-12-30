@@ -46,8 +46,10 @@ for (const url of pageUrls) {
 }
 if (live) {
   const dealsXml = await get("/sitemap-deals.xml");
-  const deals = locations(dealsXml, "urlset");
-  assert.equal((dealsXml.text.match(/<lastmod>/g) || []).length, deals.length, "every deal entry has lastmod");
+  const entries = locations(dealsXml, "urlset");
+  assert.equal((dealsXml.text.match(/<lastmod>/g) || []).length, entries.length, "every deal entry has lastmod");
+  const deals = entries.filter(url => url.pathname.startsWith("/deal/"));
+  const listings = entries.filter(url => !url.pathname.startsWith("/deal/"));
   // A spread of listed deal pages, newest and oldest included: each must be a real page that
   // asks to be indexed under the URL the sitemap lists.
   const sample = [...new Set(Array.from({ length: Math.min(12, deals.length) },
@@ -61,14 +63,27 @@ if (live) {
     const reason = headers.get("X-SaveKaro-Index");
     if (reason) assert.match(reason, /^(verified-listing|price-history|recent)$/, deal.pathname);
   }
+  // Category, store and all-deals pages: listed ones are indexable and link to deals.
+  for (const listing of listings) {
+    assert.match(listing.pathname, /^\/(?:deals|category\/[^/]+|store\/[^/]+)(?:\/(?:canada|world))?$/);
+    const { text, headers } = await get(listing.pathname);
+    assert.doesNotMatch(text, /<meta name="robots" content="[^"]*noindex/i, `${listing.pathname} is listed but noindex`);
+    assert.equal(headers.get("X-SaveKaro-Index"), "listing", listing.pathname);
+    assert.deepEqual([...text.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map(match => match[1]), [listing.href]);
+    assert.match(text, /<a href="\/deal\/[^"]+"/, `${listing.pathname} links to deals`);
+  }
+  await get("/deals");
+  for (const path of ["/deals/page/0", "/deals/page/9999", "/category/invalid-probe", "/store/invalid-probe"]) await get(path, 404);
+  await get("/deals/page/1", 301);
+  await get("/store/myntra", 301);
   await get("/deal/invalid-public-document-probe", 404);
   // The homepage and categories ship real links in the first HTML response.
   const home = (await get("/")).text;
   const homeLinks = new Set([...home.matchAll(/href="(\/deal\/[^"]+)"/g)].map(match => match[1]));
   assert(homeLinks.size > 0, "homepage initial HTML links to deals");
   assert.equal((home.match(/id="home-bootstrap-data"/g) || []).length, 1);
-  assert.match((await get("/categories")).text, /href="\/\?category=[^"]+"/, "categories initial HTML links to categories");
-  console.log(`Verified ${pageUrls.length} public pages, ${deals.length} deal sitemap entries and ${homeLinks.size} homepage deal links`);
+  assert.match((await get("/categories")).text, /href="\/category\/[^"]+"/, "categories initial HTML links to categories");
+  console.log(`Verified ${pageUrls.length} public pages, ${deals.length} deal and ${listings.length} listing sitemap entries and ${homeLinks.size} homepage deal links`);
 } else {
   const template = await get("/_application.html");
   assert(template.text.includes("<!-- savekaro:metadata -->") && template.text.includes('<div id="root"></div>'));
@@ -83,5 +98,8 @@ if (live) {
   // The backend fills these placeholders; prerender.mjs checks their exact markup.
   assert.match((await get("/_home.html")).text, /<div id="home-initial-deals"><div class="grid /);
   assert.match((await get("/_categories.html")).text, /<div id="public-categories" class="grid /);
+  for (const file of ["/_feed.html", "/_listing.html"]) {
+    assert((await get(file)).text.includes("<!-- savekaro:metadata -->"), file);
+  }
   console.log(`Verified ${pageUrls.length} built public documents`);
 }

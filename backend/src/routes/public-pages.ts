@@ -10,6 +10,7 @@ import {
   CATEGORIES_DATA,
   CATEGORIES_SLOT,
   CATEGORY_GRID_CLASS,
+  categoryHref,
   renderCategorySkeleton,
   renderCategoryTiles,
 } from "@savekaro/content/categories";
@@ -48,9 +49,16 @@ function unavailable(c: Context, error: unknown, page: string) {
 publicPages.get("/", async (c) => {
   try {
     const template = await readWebTemplate("_home.html");
-    // A category link opens a filtered feed in the browser; only the default feed is embedded.
-    // Tracking parameters do not change the feed, so those URLs keep the embedded deals.
-    if (new URL(c.req.url).searchParams.has("category")) {
+    // Links shared before categories had their own pages. Tracking parameters go along; on their
+    // own they do not change the feed, so those URLs keep the embedded deals.
+    const url = new URL(c.req.url);
+    const category = url.searchParams.get("category");
+    if (category !== null) {
+      if ((await loadCategoryList()).data.some(({ slug }) => slug === category)) {
+        url.searchParams.delete("category");
+        c.header("Cache-Control", `public, max-age=${documentCacheSeconds}`);
+        return c.redirect(`${categoryHref(category)}${url.search}`, 301);
+      }
       setPublicCacheHeaders(c, { maxAge: documentCacheSeconds });
       return c.html(template);
     }
