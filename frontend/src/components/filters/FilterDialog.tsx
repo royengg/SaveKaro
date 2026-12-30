@@ -19,6 +19,8 @@ interface FilterDialogProps {
 /** Top-nav filter dialog — shows ONLY platform/store selection */
 export function FilterDialog({ open, onOpenChange }: FilterDialogProps) {
   const { store, setStore, region } = useFilterStore();
+  // A store page sets the filter to its key, "ajio".
+  const isActive = (name: string) => store?.toLowerCase() === name.toLowerCase();
   const applyStore = (nextStore: string | null) => {
     setStore(nextStore);
     captureEvent("discovery:filter_apply", {
@@ -60,13 +62,13 @@ export function FilterDialog({ open, onOpenChange }: FilterDialogProps) {
               <button
                 type="button"
                 key={s}
-                className={chipClass(store === s)}
+                className={chipClass(isActive(s))}
                 onClick={() => {
-                  applyStore(store === s ? null : s);
+                  applyStore(isActive(s) ? null : s);
                   onOpenChange(false);
                 }}
               >
-                {store === s && <Check className="h-3 w-3 mr-1.5" />}
+                {isActive(s) && <Check className="h-3 w-3 mr-1.5" />}
                 {s}
               </button>
             ))}

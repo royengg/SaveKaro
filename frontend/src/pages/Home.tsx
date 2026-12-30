@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   useDeals,
   useCategories,
@@ -47,6 +47,18 @@ import { useMasonryPagination } from "@/hooks/useMasonryPagination";
 import { useHomeRecommendations } from "@/hooks/useHomeRecommendations";
 import { useVoiceSearch } from "@/hooks/useVoiceSearch";
 import { captureEvent } from "@/lib/analytics/events";
+import { ListingPages } from "@/components/deals/ListingPages";
+import { useDealListing } from "@/hooks/useDealListing";
+import { useFeedRoute, type FeedScope } from "@/hooks/useFeedRoute";
+import {
+  categoryHref,
+  listingDescription,
+  listingHeading,
+  listingPath,
+  listingTitle,
+  provisionalLabel,
+  type DealListing,
+} from "@savekaro/content/deal-listings";
 import {
   HOME_INITIAL_DEALS_SLOT,
   HOME_SEED_QUERY,
@@ -55,6 +67,7 @@ import {
 } from "@savekaro/content/home-feed";
 
 const FilterDialog = lazy(() => import("@/components/filters/FilterDialog"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
 const DealGrid = lazy(() => import("@/components/deals/DealGrid"));
 
 // The server fills this same placeholder with the first page of deals, so the loading
@@ -69,13 +82,36 @@ function DealGridFallback({ deals }: { deals?: Deal[] }) {
 
 
 
+const HOME_META = {
+  title: "SaveKaro — Best Deals, Discounts & Offers in India",
+  description:
+    "Find the hottest deals, discounts, and offers in India across Amazon, Myntra, electronics, fashion, gaming, and more on SaveKaro.",
+  canonicalPath: "/",
+};
+
+/** The homepage, and /category/:slug and /store/:key: the same feed with that filter on. */
 export function Home() {
-  usePageMeta({
-    title: "SaveKaro — Best Deals, Discounts & Offers in India",
-    description:
-      "Find the hottest deals, discounts, and offers in India across Amazon, Myntra, electronics, fashion, gaming, and more on SaveKaro.",
-    canonicalPath: "/",
-  });
+  const { scope, pathname, ready } = useFeedRoute();
+  const { listing, missing } = useDealListing(scope ? pathname : null);
+  if (missing) return <NotFound />;
+  return ready ? <HomeFeed scope={scope} listing={listing} /> : null;
+}
+
+function HomeFeed({ scope, listing }: { scope: FeedScope | null; listing?: DealListing<Deal> }) {
+  const page = scope && {
+    ...scope,
+    page: 1,
+    label: listing?.label ?? provisionalLabel(scope),
+  };
+  usePageMeta(page
+    ? {
+        title: listingTitle(page),
+        description: listingDescription(page),
+        canonicalPath: listingPath(page),
+        indexable: listing?.indexable ?? null,
+      }
+    : HOME_META);
+  const navigate = useNavigate();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -240,16 +276,14 @@ export function Home() {
     );
   }, [isMobileViewport]);
 
-  // Read category from URL params on mount
+  // Links shared before categories had their own pages. The server redirects these too.
   useEffect(() => {
     const urlCategory = searchParams.get("category");
-    if (urlCategory && urlCategory !== category) {
-      setCategory(urlCategory);
-      // Clear the URL param after setting
-      searchParams.delete("category");
-      setSearchParams(searchParams, { replace: true });
-    }
-  }, [searchParams, setSearchParams, setCategory, category]);
+    if (!urlCategory) return;
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("category");
+    navigate({ pathname: categoryHref(encodeURIComponent(urlCategory)), search: rest.toString() }, { replace: true });
+  }, [searchParams, navigate]);
 
 
 
@@ -555,7 +589,7 @@ export function Home() {
 
         {/* Main Grid */}
         <main ref={attachFeed} inert={isGuestEntryOpen} className="px-4 md:px-6 py-4 pb-24 md:pb-8">
-          <h1 className="sr-only">Deals and offers on SaveKaro</h1>
+          <h1 className="sr-only">{page ? listingHeading(page) : "Deals and offers on SaveKaro"}</h1>
           {/* Error State */}
           {isError && (
             <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -640,6 +674,11 @@ export function Home() {
                   )}
                 </div>
               )}
+
+              {/* A category's or store's own pages. They list deals in India, unfiltered. */}
+              {listing && region === listing.region && !search.trim() && minDiscount === null && sortBy === "newest" ? (
+                <ListingPages listing={listing} />
+              ) : null}
 
               {/* End of Results */}
               {!hasNextPage && deals.length > 0 && (

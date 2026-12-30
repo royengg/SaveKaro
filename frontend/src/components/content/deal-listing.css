@@ -1,0 +1,37 @@
+/* Page links under deal listings. The server renders the same markup from @savekaro/content. */
+@layer components {
+  .listing-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-block: 32px 8px;
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .listing-pages a {
+    display: inline-grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding-inline: 10px;
+    border-radius: 12px;
+    font-weight: 500;
+  }
+  .listing-pages a[aria-current="page"] {
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  .listing-pages a:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
+  @media (hover: hover) {
+    .listing-pages a:hover { color: var(--foreground); }
+  }
+  .listing-ended {
+    margin-block: 24px 16px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+}
