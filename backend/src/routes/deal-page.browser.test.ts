@@ -41,7 +41,11 @@ mock.module("../lib/prisma", () => ({
     },
   },
 }));
-mock.module("../lib/cache", () => ({ cacheGet: async () => null, cacheSet: async () => {} }));
+mock.module("../lib/cache", () => ({
+  cacheGet: async () => null,
+  cacheSet: async () => {},
+  cacheGetOrSet: async (_key: string, _ttl: number, load: () => Promise<unknown>) => load(),
+}));
 mock.module("../lib/logger", () => ({ default: { info() {}, warn() {}, error() {}, debug() {} } }));
 
 type ApiAnswer = number | "drop" | "hang";
