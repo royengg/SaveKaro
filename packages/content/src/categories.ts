@@ -1,3 +1,7 @@
+import { categoryHref } from "./deal-listings";
+
+export { categoryHref };
+
 export const CATEGORIES_SLOT = "public-categories";
 export const CATEGORIES_DATA = "public-categories-data";
 
@@ -37,10 +41,6 @@ export function categoryArt(slug: string) {
 
 export function categoryCount(dealCount: number) {
   return `${dealCount.toLocaleString("en-IN")} deals`;
-}
-
-export function categoryHref(slug: string) {
-  return `/?category=${slug}`;
 }
 
 function escapeHtml(value: string) {

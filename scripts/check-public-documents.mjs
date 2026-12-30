@@ -67,7 +67,7 @@ if (live) {
   const homeLinks = new Set([...home.matchAll(/href="(\/deal\/[^"]+)"/g)].map(match => match[1]));
   assert(homeLinks.size > 0, "homepage initial HTML links to deals");
   assert.equal((home.match(/id="home-bootstrap-data"/g) || []).length, 1);
-  assert.match((await get("/categories")).text, /href="\/\?category=[^"]+"/, "categories initial HTML links to categories");
+  assert.match((await get("/categories")).text, /href="\/category\/[^"]+"/, "categories initial HTML links to categories");
   console.log(`Verified ${pageUrls.length} public pages, ${deals.length} deal sitemap entries and ${homeLinks.size} homepage deal links`);
 } else {
   const template = await get("/_application.html");
