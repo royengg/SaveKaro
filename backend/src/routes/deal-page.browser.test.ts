@@ -89,7 +89,7 @@ async function handle(request: Request): Promise<Response> {
   if (pathname === "/api/deals/home") {
     const { toPublicDeal } = await import("../services/public-deal");
     const list = rows.map((row) => {
-      const { searchIndexable: _decision, ...listed } = toPublicDeal(row as never, false);
+      const { searchIndexable: _decision, ...listed } = toPublicDeal(row as never, false, { categoryPath: null, storePath: null });
       return listed;
     });
     return Response.json({ success: true, data: {

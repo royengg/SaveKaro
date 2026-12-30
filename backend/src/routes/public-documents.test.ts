@@ -40,6 +40,7 @@ function row(id: string, overrides: Record<string, unknown> = {}): Row {
     expiresAt: null,
     createdAt: new Date(Date.now() - 2 * HOUR),
     titleProcessedAt: null,
+    category: { id: "c1", name: "Fashion", slug: "fashion", icon: null, color: null },
     ...overrides,
   };
 }
@@ -232,11 +233,17 @@ describe("homepage document", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 
-  test("tracking parameters keep the links; a category filter serves the plain page", async () => {
+  test("tracking parameters keep the links; an unknown category serves the plain page", async () => {
     expect(dealLinks(await (await publicPages.request("/?utm_source=newsletter")).text()).size).toBe(2);
-    const filtered = await (await publicPages.request("/?category=fashion")).text();
+    const filtered = await (await publicPages.request("/?category=gone")).text();
     expect(dealLinks(filtered).size).toBe(0);
     expect(filtered).toContain(renderHomeFeedSkeleton());
+  });
+
+  test("category links shared before categories had pages move to them", async () => {
+    const response = await publicPages.request("/?category=fashion&utm_source=whatsapp");
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("/category/fashion?utm_source=whatsapp");
   });
 
   test("a template without the placeholder fails over instead of serving a broken page", async () => {
@@ -250,7 +257,7 @@ describe("homepage document", () => {
 describe("categories document", () => {
   test("lists category links in the initial HTML", async () => {
     const html = await (await publicPages.request("/categories")).text();
-    expect(html).toContain('href="/?category=fashion"');
+    expect(html).toContain('href="/category/fashion"');
     expect(html).toContain("12 deals");
     expect(html).toContain('id="public-categories-data"');
     expect(html).not.toContain(renderCategorySkeleton());
