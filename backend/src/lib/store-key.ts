@@ -79,6 +79,13 @@ function extractRegistrableDomainToken(hostname: string): string | null {
   return compactStoreToken(secondLevel);
 }
 
+/** The one key a store's page uses. Only whole aliases count, unlike the feed's looser filter. */
+export function getStorePageKey(name: string): string | null {
+  const token = compactStoreToken(name);
+  if (!token) return null;
+  return STORE_KEY_ALIASES.find((entry) => entry.aliases.includes(token))?.key ?? token;
+}
+
 export function getStoreKeyFromFilter(
   store: string | null | undefined,
 ): string | null {

@@ -162,6 +162,7 @@ export function decideFromSignals(
 
 /** How long a deal page waits for a first snapshot before deciding without duplicate data. */
 const PAGE_SNAPSHOT_WAIT_MS = 1_500;
+const LISTING_SNAPSHOT_WAIT_MS = 8_000;
 
 /**
  * The decision for one deal page, as its document and the deal API state it. An indexable deal
@@ -185,6 +186,13 @@ export async function decideDealIndexing(row: IndexableDealRow, now = Date.now()
 export interface DealIndexEntry {
   id: string;
   lastmod: string;
+  // What the listing pages (services/deal-listings.ts) group and order by.
+  region: string;
+  categoryId: string;
+  storeKey: string | null;
+  postedAt: number;
+  /** An offer shoppers can still use, rather than one kept for its price history. */
+  current: boolean;
 }
 
 export interface DealIndexSnapshot {
@@ -195,13 +203,16 @@ export interface DealIndexSnapshot {
   entries: DealIndexEntry[];
   /** For each product and region with an indexable deal, the deal page that represents it. */
   primaries: Record<string, string>;
+  /** The name most deals use for each store key among the entries. */
+  storeNames: Record<string, string>;
   /** How many deals each reason covers. Duplicates are counted only as "duplicate". */
   reasons: Partial<Record<DealIndexReason, number>>;
 }
 
 /**
- * The sitemap rebuilds a snapshot older than this. A full build reads every deal, so builds happen
- * only when a crawler asks for the sitemap and the last one is this old, at most 8 times a day.
+ * The sitemap and the listing pages rebuild a snapshot older than this. A full build reads every
+ * deal, so builds happen only when one of them is requested and the last one is this old, at most 8
+ * times a day.
  */
 export const SITEMAP_SNAPSHOT_MAX_AGE_MS = 3 * 60 * 60 * 1000;
 // Deal pages use a snapshot up to a day old for duplicates, and never wait for a rebuild unless
@@ -210,7 +221,7 @@ const PAGE_SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Deals are judged as they will be when the sitemap's snapshot is replaced (plus its HTTP cache),
 // so a deal that expires or ages out before then is already off the sitemap.
 const DEAL_INDEX_HORIZON_MS = SITEMAP_SNAPSHOT_MAX_AGE_MS + 60 * 60 * 1000;
-const DEAL_INDEX_CACHE_KEY = "seo:deal-index:v1";
+const DEAL_INDEX_CACHE_KEY = "seo:deal-index:v2";
 const DEAL_INDEX_CACHE_SECONDS = 2 * 24 * 60 * 60;
 // How often a process checks the shared cache for a snapshot another process built.
 const DEAL_INDEX_RECHECK_MS = 5 * 60 * 1000;
@@ -231,6 +242,25 @@ interface Candidate {
   lastModified: number;
   current: boolean;
   createdAt: number;
+  region: string;
+  categoryId: string;
+  storeKey: string | null;
+  store: string;
+}
+
+/** The stores' own spelling, or the most common one. */
+function nameStores(entries: Candidate[]): Record<string, string> {
+  const spellings = new Map<string, Map<string, number>>();
+  for (const { storeKey, store } of entries) {
+    if (!storeKey) continue;
+    const counts = spellings.get(storeKey) ?? new Map<string, number>();
+    counts.set(store, (counts.get(store) ?? 0) + 1);
+    spellings.set(storeKey, counts);
+  }
+  return Object.fromEntries([...spellings].map(([key, counts]) => [
+    key,
+    [...counts].sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : 1))[0][0],
+  ]));
 }
 
 /**
@@ -264,7 +294,7 @@ export async function buildDealIndexSnapshot(now = Date.now()): Promise<DealInde
       orderBy: { id: "asc" },
       take: DEAL_INDEX_BATCH,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      select: dealIndexSelect,
+      select: { ...dealIndexSelect, categoryId: true, storeKey: true },
     });
     for (const row of rows) {
       const decision = decideFromSignals(row, history.get(row.id), judgedAt);
@@ -277,6 +307,10 @@ export async function buildDealIndexSnapshot(now = Date.now()): Promise<DealInde
         lastModified: decision.lastModified.getTime(),
         current: row.isActive && row.status === "ACTIVE" && !(row.expiresAt && row.expiresAt.getTime() <= judgedAt),
         createdAt: row.createdAt.getTime(),
+        region: row.region,
+        categoryId: row.categoryId,
+        storeKey: row.storeKey,
+        store: row.store?.trim() ?? "",
       });
     }
     evaluated += rows.length;
@@ -300,14 +334,22 @@ export async function buildDealIndexSnapshot(now = Date.now()): Promise<DealInde
     logger.warn({ indexable: entries.length }, "More indexable deals than one sitemap file holds; listing the most recently changed");
   }
 
+  const listed = entries.slice(0, DEAL_SITEMAP_LIMIT);
+
   return {
     builtAt: now,
     evaluated,
-    entries: entries.slice(0, DEAL_SITEMAP_LIMIT).map((entry) => ({
+    entries: listed.map((entry) => ({
       id: entry.id,
       lastmod: new Date(entry.lastModified).toISOString(),
+      region: entry.region,
+      categoryId: entry.categoryId,
+      storeKey: entry.storeKey,
+      postedAt: entry.createdAt,
+      current: entry.current,
     })),
     primaries,
+    storeNames: nameStores(listed),
     reasons,
   };
 }
@@ -349,14 +391,19 @@ interface SnapshotOptions {
   waitMs?: number;
 }
 
-async function snapshotFor({ maxAgeMs, serveStale, waitMs }: SnapshotOptions): Promise<DealIndexSnapshot | null> {
-  const now = Date.now();
+/** The newest snapshot any process has built, or null. Never builds one. */
+export async function peekDealIndexSnapshot(now = Date.now()): Promise<DealIndexSnapshot | null> {
   if (!memo || memo.recheckAfter <= now) {
     const shared = await cacheGet<DealIndexSnapshot>(DEAL_INDEX_CACHE_KEY).catch(() => null);
     if (shared) remember(shared);
     else if (memo) memo.recheckAfter = now + DEAL_INDEX_RECHECK_MS;
   }
-  const current = memo?.snapshot ?? null;
+  return memo?.snapshot ?? null;
+}
+
+async function snapshotFor({ maxAgeMs, serveStale, waitMs }: SnapshotOptions): Promise<DealIndexSnapshot | null> {
+  const now = Date.now();
+  const current = await peekDealIndexSnapshot(now);
   if (current && now - current.builtAt <= maxAgeMs) return current;
 
   const building = rebuildSnapshot();
@@ -382,6 +429,14 @@ async function snapshotFor({ maxAgeMs, serveStale, waitMs }: SnapshotOptions): P
 /** The snapshot the sitemap lists: never older than SITEMAP_SNAPSHOT_MAX_AGE_MS. */
 export function getSitemapSnapshot(): Promise<DealIndexSnapshot | null> {
   return snapshotFor({ maxAgeMs: SITEMAP_SNAPSHOT_MAX_AGE_MS, serveStale: false });
+}
+
+/**
+ * The snapshot the listing pages show: the sitemap's own. Visitors get the last one while a new one
+ * builds, and only wait when there is none at all.
+ */
+export function getListingSnapshot(): Promise<DealIndexSnapshot | null> {
+  return snapshotFor({ maxAgeMs: SITEMAP_SNAPSHOT_MAX_AGE_MS, serveStale: true, waitMs: LISTING_SNAPSHOT_WAIT_MS });
 }
 
 /** The snapshot deal pages check for duplicates. Pages never wait long for it. */
