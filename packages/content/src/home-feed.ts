@@ -45,9 +45,9 @@ export function renderHomeFeedSkeleton(): string {
 }
 
 /** The same loading grid filled with the first page of public deals, as crawlable links. */
-export function renderHomeFeedTiles(deals: HomeFeedTileDeal[]): string {
+export function renderHomeFeedTiles(deals: HomeFeedTileDeal[], label = "Latest deals"): string {
   if (deals.length === 0) return renderHomeFeedSkeleton();
-  return `<ul class="${GRID_CLASS}" aria-label="Latest deals">` + deals.map((deal, index) => {
+  return `<ul class="${GRID_CLASS}" aria-label="${escapeHtml(label)}">` + deals.map((deal, index) => {
     const href = `/deal/${encodeURIComponent(deal.id)}`;
     // Same text as the deal card: the cleaned title, else the posted one.
     const title = escapeHtml(deal.cleanTitle || deal.title);

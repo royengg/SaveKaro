@@ -18,7 +18,8 @@ export default function GuideFashionStoresIndia() {
       <GuideMotionSection guideId="fashion-stores" />
 
       <GuideSections slug="best-fashion-deal-stores-in-india" />
-      <Link className="buyer-text-link" to="/myntra-deals">Browse current Myntra deals in India</Link>
+      <p><Link className="buyer-text-link" to="/myntra-deals">Browse current Myntra deals in India</Link></p>
+      <p><Link className="buyer-text-link" to="/category/fashion">Browse fashion deals from every store</Link></p>
     </ContentPageShell>
   );
 }

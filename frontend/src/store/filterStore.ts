@@ -56,6 +56,9 @@ export interface Deal {
   }>;
   /** Whether search engines may index this deal's page, as its server document says. */
   searchIndexable?: boolean;
+  /** The pages the category and store labels lead to, from the deal API; null without one. */
+  categoryPath?: string | null;
+  storePath?: string | null;
 }
 
 export type DiscoveryPreset = "today" | "trending" | "drops" | "liked" | null;
@@ -68,6 +71,8 @@ interface FilterState {
   sortBy: "newest" | "popular" | "discount";
   region: DealRegion;
   discoveryPreset: DiscoveryPreset;
+  /** The category or store address whose filter is on; see useFeedRoute. */
+  feedPath: string | null;
 
   setSearch: (search: string) => void;
   setCategory: (category: string | null) => void;
@@ -90,6 +95,7 @@ export const useFilterStore = create<FilterState>()(
       sortBy: "newest",
       region: "INDIA",
       discoveryPreset: null,
+      feedPath: null,
 
       setSearch: (search) => set({ search }),
       setCategory: (category) => set({ category }),

@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDealCartStore } from "@/store/dealCartStore";
+import { isFeedPath } from "@/hooks/useFeedRoute";
 import { useUiStore } from "@/store/uiStore";
 
 export function FloatingCartButton() {
@@ -26,7 +27,7 @@ export function FloatingCartButton() {
   }
 
   const shouldDimOnHomeScroll =
-    location.pathname === "/" && isHomeChromeScrolling;
+    isFeedPath(location.pathname) && isHomeChromeScrolling;
 
   return (
     <div

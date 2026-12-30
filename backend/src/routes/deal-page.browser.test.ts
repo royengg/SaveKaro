@@ -41,7 +41,11 @@ mock.module("../lib/prisma", () => ({
     },
   },
 }));
-mock.module("../lib/cache", () => ({ cacheGet: async () => null, cacheSet: async () => {} }));
+mock.module("../lib/cache", () => ({
+  cacheGet: async () => null,
+  cacheSet: async () => {},
+  cacheGetOrSet: async (_key: string, _ttl: number, load: () => Promise<unknown>) => load(),
+}));
 mock.module("../lib/logger", () => ({ default: { info() {}, warn() {}, error() {}, debug() {} } }));
 
 type ApiAnswer = number | "drop" | "hang";
@@ -89,7 +93,7 @@ async function handle(request: Request): Promise<Response> {
   if (pathname === "/api/deals/home") {
     const { toPublicDeal } = await import("../services/public-deal");
     const list = rows.map((row) => {
-      const { searchIndexable: _decision, ...listed } = toPublicDeal(row as never, false);
+      const { searchIndexable: _decision, ...listed } = toPublicDeal(row as never, false, { categoryPath: null, storePath: null });
       return listed;
     });
     return Response.json({ success: true, data: {

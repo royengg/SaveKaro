@@ -27,7 +27,9 @@ const suites = [
   ["backend", "src/services/reddit/parser-prices.test.ts"],
   ["backend", "src/services/reddit/client-recovery.test.ts"],
   ["packages/content", "src/deal-seo.test.ts"],
+  ["packages/content", "src/deal-listings.test.ts"],
   ["backend", "src/routes/public-documents.test.ts"],
+  ["backend", "src/routes/deal-listings.test.ts"],
   ["backend", "src/services/deal-indexing.test.ts"],
 ];
 const failures = [];

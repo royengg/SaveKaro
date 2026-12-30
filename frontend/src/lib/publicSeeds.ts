@@ -1,10 +1,12 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { HOME_BOOTSTRAP_DATA, HOME_SEED_QUERY } from "@savekaro/content/home-feed";
 import { CATEGORIES_DATA, type PublicCategory } from "@savekaro/content/categories";
 import { DEAL_DATA, type DealSeed } from "@savekaro/content/deal-seed";
+import { DEAL_LISTING_DATA, isFeedListing, type DealListingSeed } from "@savekaro/content/deal-listings";
 import type { Deal } from "@/store/filterStore";
 import { applyHomeBootstrap, type HomeBootstrapKeyParams } from "@/hooks/useDealQueries";
-import type { HomeBootstrapResponse } from "@/hooks/_dealCacheUtils";
+import { dealListingKey } from "@/hooks/useDealListing";
+import { DEALS_PAGE_LIMIT, type DealsResponse, type HomeBootstrapResponse } from "@/hooks/_dealCacheUtils";
 
 // Data the server embedded in a public page, so React can render the same content
 // without repeating the request.
@@ -86,6 +88,25 @@ export function primePublicSeeds(queryClient: QueryClient) {
       updatedAt: home.loadedAt,
     });
     applyHomeBootstrap(queryClient, keyParams, home.response.data, home.loadedAt);
+  }
+
+  const listed = readSeed<DealListingSeed<Deal, DealsResponse>>(DEAL_LISTING_DATA);
+  if (listed?.listing && listed.listing.path === window.location.pathname && Number.isFinite(listed.loadedAt)) {
+    const { listing, feed, loadedAt } = listed;
+    const options = { updatedAt: Math.min(loadedAt, Date.now()) };
+    // Like a deal, an old listing is still the right one, and refreshes in the background.
+    queryClient.setQueryData(dealListingKey(listing.path), listing, options);
+    if (feed?.data && isFeedListing(listing, listing.page) && isFresh(loadedAt)) {
+      queryClient.setQueryData<InfiniteData<DealsResponse, number>>(["deals", {
+        category: listing.kind === "category" ? listing.slug : null,
+        store: listing.kind === "store" ? listing.slug : null,
+        minDiscount: null,
+        search: "",
+        sortBy: HOME_SEED_QUERY.sortBy,
+        region: listing.region,
+        limit: DEALS_PAGE_LIMIT,
+      }], { pages: [feed], pageParams: [1] }, options);
+    }
   }
 
   const categories = readSeed<CategoriesSeed>(CATEGORIES_DATA);

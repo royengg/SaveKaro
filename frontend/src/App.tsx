@@ -17,8 +17,15 @@ import Footer from "@/components/layout/Footer";
 import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentBanner";
 import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/api";
-import { getLoadedDealDetail, isTakingOverDocument, loadDealDetailRoute } from "@/lib/routePreload";
+import {
+  getLoadedDealDetail,
+  getLoadedDealListing,
+  isTakingOverDocument,
+  loadDealDetailRoute,
+  loadDealListingRoute,
+} from "@/lib/routePreload";
 import { dropPrivateDealState } from "@/hooks/_dealCacheUtils";
+import { isFeedPath } from "@/hooks/useFeedRoute";
 import { ResetRouteMetadata } from "@/hooks/usePageMeta";
 import "@/components/layout/desktop-rail.css";
 
@@ -31,6 +38,7 @@ const Toaster = lazy(() =>
 );
 const Categories = lazy(() => import("@/pages/Categories"));
 const LazyDealDetail = lazy(loadDealDetailRoute);
+const LazyDealListing = lazy(loadDealListingRoute);
 const SubmitDeal = lazy(() => import("@/pages/SubmitDeal"));
 const Notifications = lazy(() => import("@/pages/Notifications"));
 const SavedDeals = lazy(() => import("@/pages/SavedDeals"));
@@ -82,10 +90,15 @@ primePublicSeeds(queryClient);
 
 /**
  * A page that is already loaded renders at once. lazy() would show its loading state first, which
- * on a direct visit would replace the server's deal content with a spinner.
+ * on a direct visit would replace the server's content with a spinner.
  */
 function DealDetail() {
   const [Page] = useState(() => getLoadedDealDetail() ?? LazyDealDetail);
+  return <Page />;
+}
+
+function DealListing() {
+  const [Page] = useState(() => getLoadedDealListing() ?? LazyDealListing);
   return <Page />;
 }
 
@@ -172,13 +185,14 @@ function AppLayout({ prerendering }: { prerendering: boolean }) {
     "/saved",
     "/admin",
   ].some((path) => location.pathname.startsWith(path));
-  const needsFixedSafeStage = isExplore || location.pathname === "/";
+  const needsFixedSafeStage = isExplore || isFeedPath(location.pathname);
   // Entrance animations start transparent. The page that replaces the server's HTML skips its
   // entrance, so the deal does not blink out. "default" is the key of the first history entry.
   const continuesDocument = location.key === "default" && isTakingOverDocument();
   const routeStage = (
     <div
-      key={location.pathname}
+      // One feed under every category and store address, so changing the filter does not remount it.
+      key={isFeedPath(location.pathname) ? "feed" : location.pathname}
       style={continuesDocument ? { animation: "none" } : undefined}
       className={`${needsFixedSafeStage ? "route-stage-fixed-safe" : "route-stage"}${isPrivateAnalyticsRoute ? " ph-no-capture" : ""}`}
     >
@@ -241,6 +255,11 @@ function App({ prerenderPath }: { prerenderPath?: string } = {}) {
                   <Route path="/" element={<Home />} />
                   <Route path="/explore" element={<Explore />} />
                   <Route path="/categories" element={<Categories />} />
+                  <Route path="/category/:slug" element={<Home />} />
+                  <Route path="/store/:key" element={<Home />} />
+                  <Route path="/deals/*" element={<DealListing />} />
+                  <Route path="/category/:slug/*" element={<DealListing />} />
+                  <Route path="/store/:key/*" element={<DealListing />} />
                   <Route path="/deal/:id" element={<DealDetail />} />
                   <Route path="/leaderboard" element={<Leaderboard />} />
                   <Route path="/cart" element={<Cart />} />
