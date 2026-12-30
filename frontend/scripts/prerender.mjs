@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
 import { MYNTRA_OFFERS_SLOT } from "@savekaro/content/myntra-deals";
 import { HOME_INITIAL_DEALS_SLOT, renderHomeFeedSkeleton } from "@savekaro/content/home-feed";
+import { DEAL_LISTING_SLOT } from "@savekaro/content/deal-listings";
 import { CATEGORIES_SLOT, CATEGORY_GRID_CLASS, renderCategorySkeleton } from "@savekaro/content/categories";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -176,10 +177,25 @@ try {
     const head = renderHead(metadata, SITE_URL, schemaType);
     await writePage(path === "/" ? "index.html" : `${path.slice(1)}/index.html`, head, body);
     // Templates for the backend documents. nginx serves the static copies above if the backend fails.
-    if (path === "/") await writePage("_home.html", head, body);
+    if (path === "/") {
+      await writePage("_home.html", head, body);
+      // Category and store pages are this feed with a filter on, under their own heading.
+      if (!body.includes('<h1 class="sr-only">Deals and offers on SaveKaro</h1>')) {
+        throw new Error("Missing the heading the category and store documents replace.");
+      }
+      await writePage("_feed.html", metadataMarker, body);
+    }
     if (path === "/categories") await writePage("_categories.html", head, body);
     pages.set(path, metadata);
   }
+
+  // Only the backend serves the deal listings; see backend/src/routes/deal-listings.ts.
+  const { body: listing } = await renderPage("/deals");
+  if (!listing.includes("<h1>Latest deals in India</h1>") ||
+      !listing.includes(`<div id="${DEAL_LISTING_SLOT}">${renderHomeFeedSkeleton()}</div>`)) {
+    throw new Error("Missing an insertion point in the deal listing template.");
+  }
+  await writePage("_listing.html", metadataMarker, listing);
 
   await writeFile(join(dist, "sitemap-pages.xml"),
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
