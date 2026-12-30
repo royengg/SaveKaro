@@ -32,6 +32,9 @@ jobs:
       - run: bun run test:transitions
       - run: bun run build:web
       - run: bun run check:public
+      - run: bun run test:deal-page
+        env:
+          SAVEKARO_CHROME_BIN: google-chrome
       - run: bun run test:carousel
         env:
           SAVEKARO_CHROME_BIN: google-chrome
