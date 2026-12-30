@@ -72,6 +72,14 @@ if (live) {
 } else {
   const template = await get("/_application.html");
   assert(template.text.includes("<!-- savekaro:metadata -->") && template.text.includes('<div id="root"></div>'));
+  // Deal documents show the server's deal first, then load the app and the deal page together.
+  assert.doesNotMatch(template.text, /<script type="module"|<link rel="modulepreload"/);
+  assert.match(template.text, /\("\/assets\/index-[^"]+\.js", \[.*"\/assets\/DealDetail-[^"]+\.js"/);
+  assert.match(template.text, /<link rel="stylesheet" crossorigin href="\/assets\/DealDetail-/);
+  const unavailable = (await get("/_deal-unavailable.html")).text;
+  assert.match(unavailable, /<h1>/);
+  assert.doesNotMatch(unavailable, /noindex/i);
+  await assert.rejects(get("/.vite/manifest.json"), "the build manifest is not published");
   // The backend fills these placeholders; prerender.mjs checks their exact markup.
   assert.match((await get("/_home.html")).text, /<div id="home-initial-deals"><div class="grid /);
   assert.match((await get("/_categories.html")).text, /<div id="public-categories" class="grid /);

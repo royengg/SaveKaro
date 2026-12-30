@@ -57,6 +57,57 @@ function renderHead(metadata, siteUrl, schemaType) {
   return fields.join("\n    ");
 }
 
+/** Every file a lazily loaded page needs beyond the ones index.html already loads. */
+function pageFiles(manifest, page) {
+  const collect = (key, files = new Set()) => {
+    const chunk = manifest[key];
+    if (!chunk) throw new Error(`Missing ${key} in the client build manifest.`);
+    if (files.has(chunk.file)) return files;
+    files.add(chunk.file);
+    chunk.css?.forEach((file) => files.add(file));
+    chunk.imports?.forEach((entry) => collect(entry, files));
+    return files;
+  };
+  const loaded = collect("index.html");
+  return [...collect(page)].filter((file) => !loaded.has(file)).map((file) => `/${file}`);
+}
+
+/**
+ * The deal document's template. The server already sent the deal, so its scripts start once the
+ * stylesheets have arrived instead of competing with them: a classic script at the end of the body
+ * runs exactly then. They start together, so the deal page's chunks do not wait for the app.
+ */
+function buildDealTemplate(shell, pageFiles) {
+  const scripts = [];
+  const head = shell.replace(/\s*<(?:script type="module"|link rel="modulepreload") crossorigin (?:src|href)="([^"]+)">(?:<\/script>)?/g,
+    (_tag, file) => { scripts.push(file); return ""; });
+  const [entry, ...preloads] = scripts;
+  if (!entry || /type="module"|rel="modulepreload"/.test(head)) {
+    throw new Error("Could not find the app's scripts in the client build.");
+  }
+  const styles = pageFiles.filter((file) => file.endsWith(".css"))
+    .map((file) => `  <link rel="stylesheet" crossorigin href="${file}">\n  `).join("");
+  preloads.push(...pageFiles.filter((file) => file.endsWith(".js")));
+  const loader = `<script>
+      (function (entry, preloads) {
+        preloads.forEach(function (file) {
+          var link = document.createElement("link");
+          link.rel = "modulepreload";
+          link.crossOrigin = "";
+          link.href = file;
+          document.head.appendChild(link);
+        });
+        var script = document.createElement("script");
+        script.type = "module";
+        script.crossOrigin = "";
+        script.src = entry;
+        document.head.appendChild(script);
+      })(${JSON.stringify(entry)}, ${JSON.stringify(preloads)});
+    </script>`;
+  return head.replace("</head>", () => `${styles}</head>`)
+    .replace("</body>", () => `  ${loader}\n  </body>`);
+}
+
 await mkdir(cache, { recursive: true });
 const serverBuild = await mkdtemp(join(cache, "prerender-"));
 try {
@@ -86,7 +137,14 @@ try {
       .replace(rootMarker, () => `<div id="root">${body}</div>`));
   };
 
-  await writeFile(join(dist, "_application.html"), shell);
+  // Only deal documents use this template; see backend/src/routes/deal-preview.ts.
+  const manifest = JSON.parse(await readFile(join(dist, ".vite", "manifest.json"), "utf8"));
+  await rm(join(dist, ".vite"), { recursive: true });
+  await writeFile(join(dist, "_application.html"),
+    buildDealTemplate(shell, pageFiles(manifest, "src/pages/DealDetail.tsx")));
+  // nginx sends this with a 503. A temporary failure must not carry noindex.
+  await writePage("_deal-unavailable.html", "<title>Deal temporarily unavailable | SaveKaro</title>",
+    '<main class="mx-auto max-w-4xl px-4 py-5"><h1>This deal is temporarily unavailable</h1><p>Try again in a moment.</p><a href="/">Back to SaveKaro</a></main>');
   await writePage("_spa.html", '<title>SaveKaro</title><meta name="robots" content="noindex">');
   const unavailable = await renderPage("/404.html");
   await writePage("404.html", '<title>Page Not Found | SaveKaro</title><meta name="robots" content="noindex">', unavailable.body);

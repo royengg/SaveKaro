@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test";
 
 mock.module("@/lib/analytics/posthog", () => ({
   getAnalyticsRequestHeaders: () => ({}),
 }));
-const { default: api } = await import("./api");
+const { default: api, ApiError, apiRetryDelay, isNotFoundError, shouldRetryApiQuery } = await import("./api");
 const originalFetch = globalThis.fetch;
 
 function deferred<T>() {
@@ -204,4 +204,45 @@ test("failed remote logout still permits an explicit later login", async () => {
   await expect(api.logout()).rejects.toThrow("offline cleanup");
   await api.exchangeCode("code");
   expect(api.getAccessToken()).toBe("new-session");
+});
+
+test("only the server's own 404 or 410 means a deal does not exist", () => {
+  expect([404, 410].map((status) => isNotFoundError(new ApiError("gone", status)))).toEqual([true, true]);
+  for (const error of [
+    ...[400, 401, 403, 408, 429, 500, 502, 503, 504].map((status) => new ApiError("failed", status)),
+    new TypeError("Failed to fetch"),
+    new DOMException("timed out", "TimeoutError"),
+    new DOMException("aborted", "AbortError"),
+    null,
+  ]) expect(isNotFoundError(error)).toBe(false);
+});
+
+test("temporary failures are retried, for as long as the server asked", () => {
+  const retries = (error: unknown) => [0, 1, 2].filter((count) => shouldRetryApiQuery(count, error)).length;
+  expect([429, 500, 502, 503, 504].map((status) => retries(new ApiError("busy", status)))).toEqual([2, 2, 2, 2, 2]);
+  expect(retries(new ApiError("missing", 404))).toBe(0);
+  expect(retries(new DOMException("aborted", "AbortError"))).toBe(0);
+  expect(retries(new DOMException("timed out", "TimeoutError"))).toBe(1);
+  expect(retries(new ApiError("busy", 429, null, 5_000))).toBe(2);
+  expect(retries(new ApiError("busy", 429, null, 60_000))).toBe(0);
+  expect(apiRetryDelay(0, new ApiError("busy", 429, null, 5_000))).toBe(5_000);
+  expect(apiRetryDelay(1, new ApiError("busy", 503))).toBe(1_000);
+});
+
+test("a deal request the server never answers times out; a cancelled one stays cancelled", async () => {
+  globalThis.fetch = mock((_input: unknown, init?: RequestInit) => new Promise((_resolve, reject) => {
+    init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
+  })) as unknown as typeof fetch;
+  const cancelled = new AbortController();
+  const request = api.getDeal("d1", cancelled.signal);
+  cancelled.abort();
+  expect(((await request.catch((error: unknown) => error)) as Error).name).toBe("AbortError");
+  jest.useFakeTimers();
+  try {
+    const stalled = api.getDeal("d1").catch((error: unknown) => error);
+    jest.advanceTimersByTime(10_000);
+    expect(((await stalled) as Error).name).toBe("TimeoutError");
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -183,6 +183,19 @@ export const updateDealCaches = (
   );
 };
 
+/**
+ * Another account's vote and saved state must go when the signed-in user changes. The deal itself
+ * is public, so an open deal page keeps showing it while it reloads for the new user.
+ */
+export const dropPrivateDealState = async (queryClient: QueryClient) => {
+  const queryKey = ["deal"];
+  queryClient.removeQueries({ queryKey, type: "inactive" });
+  await queryClient.cancelQueries({ queryKey });
+  queryClient.setQueriesData<Deal>({ queryKey }, (deal) =>
+    deal && { ...deal, userUpvote: null, userSaved: false });
+  await queryClient.invalidateQueries({ queryKey });
+};
+
 export const rollbackDealCaches = (
   queryClient: QueryClient,
   dealId: string,

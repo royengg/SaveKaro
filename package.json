@@ -12,6 +12,7 @@
     "check:mobile": "bun run --cwd mobile typecheck",
     "test:transitions": "node scripts/test-state-machines.mjs",
     "test:carousel": "node scripts/build-carousel-probe.mjs && node tests/carousel/probe.mjs .preview/carousel-probe .preview/carousel-check --assert",
+    "test:deal-page": "bun --no-env-file test ./backend/src/routes/deal-page.browser.test.ts",
     "check:public": "node scripts/check-public-documents.mjs"
   }
 }
